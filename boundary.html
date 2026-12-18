@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="format-detection" content="telephone=no">
+<title>边界感柔软度测评</title>
+<style>
+/* ===== 配色与设计变量：想换风格只改这里 ===== */
+:root{
+  --bg-top:#F7F4F1;
+  --bg-bottom:#EFEAE6;
+  --card:#FFFDFB;
+  --ink:#3A3431;
+  --ink-soft:#7C726C;
+  --ink-faint:#A79D97;
+  --accent:#B9786B;
+  --accent-deep:#9C5F54;
+  --accent-soft:#EFD9D2;
+  --line:#EADFD9;
+  --line-soft:#F1E9E4;
+  --shadow:0 10px 34px rgba(90,70,60,.09);
+  --radius:22px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow-x:hidden;width:100%}
+body{
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  background:linear-gradient(165deg,var(--bg-top) 0%,var(--bg-bottom) 100%);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:0}
+canvas,img{max-width:100%;display:block}
+.app{
+  position:relative;
+  max-width:480px;
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  margin:0 auto;
+  padding:calc(20px + var(--safe-top)) 18px calc(28px + var(--safe-bottom));
+}
+.screen{display:none;animation:fade .32s ease both}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 封面 */
+.cover{min-height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center;padding:10px 4px}
+.cover-mark{font-size:14px;letter-spacing:2px;color:var(--accent-deep);margin-bottom:18px}
+.cover-orb{
+  width:118px;height:118px;border-radius:50%;margin:0 0 30px 4px;
+  background:radial-gradient(circle at 32% 28%,#FFF9F6 0%,#EBC9BF 46%,#C79386 100%);
+  box-shadow:0 18px 40px rgba(160,110,95,.2),inset 0 0 0 1px rgba(255,255,255,.6);
+}
+.cover h1{font-size:38px;line-height:1.28;margin:0 0 18px;letter-spacing:1px;font-weight:700}
+.cover p.sub{font-size:16px;color:var(--ink-soft);margin:0 0 8px;line-height:1.8}
+.cover p.sub b{color:var(--ink);font-weight:600}
+.cover-note{font-size:13px;color:var(--ink-faint);margin-top:22px;line-height:1.7}
+
+/* 主按钮 */
+.btn-primary{
+  width:100%;min-height:56px;margin-top:34px;border-radius:16px;
+  background:linear-gradient(135deg,var(--accent) 0%,var(--accent-deep) 100%);
+  color:#fff;font-size:17px;font-weight:600;letter-spacing:1px;
+  box-shadow:0 10px 22px rgba(156,95,84,.22);
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+.btn-primary:active{transform:scale(.985);box-shadow:0 6px 14px rgba(156,95,84,.18)}
+
+/* 答题页 */
+.quiz-top{padding:2px 2px 0}
+.progress-track{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent-soft),var(--accent));transition:width .3s ease}
+.q-meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:16px;color:var(--ink-soft)}
+.q-meta .dim{font-size:14px;color:var(--ink-faint);letter-spacing:.5px}
+.q-card{
+  margin-top:16px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:26px 20px 22px;
+}
+.stem{font-size:21px;line-height:1.62;font-weight:600;margin:0 0 22px;letter-spacing:.3px}
+.options{display:flex;flex-direction:column;gap:12px}
+.option{
+  width:100%;min-height:60px;display:flex;align-items:center;gap:13px;text-align:left;
+  padding:13px 15px;border:1.5px solid var(--line);border-radius:16px;background:#fff;
+  font-size:16px;line-height:1.55;color:var(--ink);
+  transition:border-color .18s,background .18s,transform .18s;
+}
+.option:active{transform:scale(.985)}
+.option.selected{border-color:var(--accent);background:#FDF7F4}
+.opt-key{
+  flex:0 0 28px;height:28px;border-radius:50%;border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ink-faint);
+}
+.option.selected .opt-key{background:var(--accent);border-color:var(--accent);color:#fff}
+.opt-text{flex:1}
+.back-btn{
+  min-height:44px;margin-top:14px;padding:10px 14px;background:transparent;
+  color:var(--ink-soft);font-size:16px;display:flex;align-items:center;gap:6px;
+}
+.back-btn[style*="hidden"]{visibility:hidden}
+
+/* 计算中 */
+.loading{min-height:calc(100vh - 60px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.spinner{width:52px;height:52px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading h2{font-size:19px;margin:26px 0 8px;font-weight:600}
+.loading p{font-size:15px;color:var(--ink-faint);margin:0}
+
+/* 结果页 */
+.result-head{text-align:center;padding:8px 0 2px}
+.result-head .label{font-size:14px;letter-spacing:2px;color:var(--ink-faint)}
+.result-head .number{font-size:64px;line-height:1.1;font-weight:700;letter-spacing:-1px;margin:6px 0 0}
+.result-head .number small{font-size:18px;color:var(--ink-soft);font-weight:500;letter-spacing:0;margin-left:4px}
+.result-card{
+  margin-top:18px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 16px 22px;
+}
+#radar{width:100%;height:260px}
+.tier-line{text-align:center;margin:6px 0 18px}
+.tier-badge{display:inline-block;padding:6px 18px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep);font-size:16px;font-weight:600}
+.tier-title{font-size:21px;font-weight:600;line-height:1.5;margin:14px 4px 0}
+.section-label{font-size:14px;letter-spacing:1.5px;color:var(--accent-deep);margin:22px 2px 10px;font-weight:600}
+.interpret{font-size:16px;line-height:1.9;color:var(--ink);white-space:pre-line;margin:0 2px}
+.tips{display:flex;flex-direction:column;gap:10px;margin:0 2px}
+.tip{display:flex;gap:12px;background:#FBF7F4;border:1px solid var(--line-soft);border-radius:15px;padding:14px 15px;font-size:16px;line-height:1.7}
+.tip .idx{flex:0 0 24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent-deep);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.save-area{margin-top:20px;display:flex;flex-direction:column;gap:10px}
+.btn-save{
+  width:100%;min-height:52px;border-radius:15px;border:1.5px solid var(--accent);
+  background:transparent;color:var(--accent-deep);font-size:17px;font-weight:600;
+}
+.btn-save:active,.btn-again:active{transform:scale(.985)}
+.btn-again{
+  width:100%;min-height:52px;border-radius:15px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;
+}
+.save-hint{font-size:14px;color:var(--ink-faint);text-align:center;line-height:1.7;margin-top:2px}
+.disclaimer{font-size:13px;color:var(--ink-faint);text-align:center;line-height:1.7;margin:18px 6px 0}
+
+/* 保存图片浮层 */
+.overlay{position:fixed;inset:0;z-index:99;background:rgba(45,34,29,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.show{display:flex}
+.overlay-inner{width:100%;max-width:360px;background:var(--card);border-radius:20px;padding:14px 14px 18px;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+.overlay-inner img{width:100%;border-radius:12px}
+.overlay-inner p{font-size:14px;color:var(--ink-soft);text-align:center;line-height:1.7;margin:12px 0 0}
+.overlay-close{width:100%;min-height:46px;margin-top:10px;border-radius:12px;background:var(--line-soft);color:var(--ink-soft);font-size:16px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 封面 -->
+  <section id="intro" class="screen">
+    <div class="cover">
+      <div class="cover-mark">身份觉察 · 24 题</div>
+      <div class="cover-orb" aria-hidden="true"></div>
+      边界感<br>柔软度测评
+      <p class="sub">你有多难说出<br>那个<b>「不」</b>。</p>
+      <p class="sub">24 道题 · 约 3 分钟 · 单手就能做完</p>
+      <button id="startBtn" class="btn-primary">开始测评 →</button>
+      <p class="cover-note">结果仅用于自我觉察，不构成任何诊断或治疗建议。</p>
+    </div>
+  </section>
+
+  <!-- 答题 -->
+  <section id="quiz" class="screen">
+    <div class="quiz-top">
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="q-meta"><span id="qIndex">第 1 / 24 题</span><span id="qDim" class="dim"></span></div>
+    </div>
+    <div class="q-card">
+      <h2 id="stem" class="stem"></h2>
+      <div id="options" class="options"></div>
+    </div>
+    <button id="backBtn" class="back-btn">← 上一题，改一下</button>
+  </section>
+
+  <!-- 计算中 -->
+  <section id="loading" class="screen">
+    <div class="loading">
+      <div class="spinner"></div>
+      <h2>正在为你计算…</h2>
+      <p>把那些没说出口的话，先安放好</p>
+    </div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="result" class="screen">
+    <div class="result-head">
+      <div class="label">YOUR RESULT</div>
+      <div class="number"><span id="scoreNum">0</span><small>/ 100</small></div>
+      <div style="font-size:15px;color:var(--ink-soft);margin-top:2px">边界柔软度</div>
+    </div>
+    <div class="result-card">
+      <canvas id="radar" aria-label="五维雷达图"></canvas>
+      <div class="tier-line">
+        <span id="tierName" class="tier-badge"></span>
+        <div id="tierTitle" class="tier-title"></div>
+      </div>
+      <div class="section-label">想对你说的话</div>
+      <p id="interpretation" class="interpret"></p>
+      <div class="section-label">可以试一试</div>
+      <div id="tips" class="tips"></div>
+    </div>
+    <div class="save-area">
+      <button id="saveBtn" class="btn-save">保存图片</button>
+      <div class="save-hint">点击生成卡片后，长按图片保存到相册</div>
+      <button id="againBtn" class="btn-again">再来一次</button>
+    </div>
+    <p class="disclaimer">测评仅供自我觉察与分享，不代表医学或心理诊断。</p>
+  </section>
+
+</div>
+
+<!-- 保存图片浮层 -->
+<div id="overlay" class="overlay">
+  <div class="overlay-inner">
+    <img id="shareImg" alt="测评结果卡片">
+    <p>iOS 长按图片保存 · 安卓可长按或点右上角分享</p>
+    <button id="overlayClose" class="overlay-close">关闭</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   数据区：改题目、改身份档位、改权重，只需要动这一段
+   ========================================================= */
+
+/* 24 道题；每题 option 的 score 为 0~3，分数越高越接近该测评主题。 */
+const questions = [
+  {dimension:"时间边界",stem:"下班后收到工作消息，你通常。",options:[
+    {text:"秒回，然后顺势开始干活",score:3},
+    {text:"看一眼，过一会儿再回",score:2},
+    {text:"第二天上班再处理",score:1},
+    {text:"直接说“下班后不看工作消息”",score:0}
+  ]},
+  {dimension:"时间边界",stem:"周末有人约你做事，你已经有安排。",options:[
+    {text:"推掉自己的安排去配合",score:3},
+    {text:"犹豫很久，最后还是去了",score:2},
+    {text:"说“这周不行，下周可以”",score:1},
+    {text:"说“周末我有安排，去不了”",score:0}
+  ]},
+  {dimension:"时间边界",stem:"午休时间被拉去开会，你一般。",options:[
+    {text:"马上放下碗筷过去",score:3},
+    {text:"有点不情愿，但还是去了",score:2},
+    {text:"吃完再去，说明一下",score:1},
+    {text:"说“午休我固定休息，下午可以”",score:0}
+  ]},
+  {dimension:"时间边界",stem:"好不容易空出一晚，有人临时找你帮忙。",options:[
+    {text:"立刻答应，自己的计划作废",score:3},
+    {text:"先答应，再后悔",score:2},
+    {text:"问清楚要多久，再决定",score:1},
+    {text:"直说今晚不行",score:0}
+  ]},
+  {dimension:"时间边界",stem:"假期里家人连续给你安排事情，你通常。",options:[
+    {text:"全部照做，怕扫兴",score:3},
+    {text:"做大部分，留一点给自己",score:2},
+    {text:"挑一两件做，其余推掉",score:1},
+    {text:"先说清楚自己哪几天有安排",score:0}
+  ]},
+  {dimension:"情绪边界",stem:"别人向你倾倒负面情绪，你通常。",options:[
+    {text:"一直听着，直到自己也沉下去",score:3},
+    {text:"听着，但回家后需要缓很久",score:2},
+    {text:"听一会儿，然后说“我先休息下”",score:1},
+    {text:"直接说“我今天也有点累”",score:0}
+  ]},
+  {dimension:"情绪边界",stem:"朋友吵架后找你评理，你一般。",options:[
+    {text:"两边都劝，最后自己最累",score:3},
+    {text:"听完，但不表态",score:2},
+    {text:"听一段，再说“这事我不太好判断”",score:1},
+    {text:"直接说“你们自己聊，我不参与”",score:0}
+  ]},
+  {dimension:"情绪边界",stem:"有人当着你的面抱怨你的朋友，你通常。",options:[
+    {text:"陪着笑，心里很不好受",score:3},
+    {text:"不说话，转移话题",score:2},
+    {text:"说“这事我不太了解”",score:1},
+    {text:"说“我不喜欢听别人这样说她”",score:0}
+  ]},
+  {dimension:"情绪边界",stem:"群里有人吵架，你一般。",options:[
+    {text:"赶紧出来打圆场",score:3},
+    {text:"看得很焦虑，但不出声",score:2},
+    {text:"关掉通知，不参与",score:1},
+    {text:"觉得与我无关，直接划走",score:0}
+  ]},
+  {dimension:"情绪边界",stem:"别人情绪不好就对你冷淡，你会。",options:[
+    {text:"反思是不是自己做错了",score:3},
+    {text:"小心翼翼地试探",score:2},
+    {text:"等等看，不急着解释",score:1},
+    {text:"给空间，不追问",score:0}
+  ]},
+  {dimension:"关系边界",stem:"有人反复问你收入和感情细节，你通常。",options:[
+    {text:"笑着一一回答",score:3},
+    {text:"含糊带过，但心里别扭",score:2},
+    {text:"说“这个我不太想聊”",score:1},
+    {text:"直接说“涉及隐私，就不说啦”",score:0}
+  ]},
+  {dimension:"关系边界",stem:"不太熟的人要求借你的东西，你一般。",options:[
+    {text:"不好意思拒绝，借了",score:3},
+    {text:"犹豫一下，还是借了",score:2},
+    {text:"问清楚用途和归还时间",score:1},
+    {text:"说“这个我不外借”",score:0}
+  ]},
+  {dimension:"关系边界",stem:"有人把你拉进推销群，你通常。",options:[
+    {text:"留着，退群的话想了很久",score:3},
+    {text:"先留着，设置免打扰",score:2},
+    {text:"直接说“我不感兴趣”",score:1},
+    {text:"立刻删除并退出",score:0}
+  ]},
+  {dimension:"关系边界",stem:"亲戚对你的生活指手画脚，你一般。",options:[
+    {text:"听着，偶尔点头",score:3},
+    {text:"嘴上应着，心里不服",score:2},
+    {text:"说“谢谢关心，我自己有数”",score:1},
+    {text:"说“这事我自己决定就好”",score:0}
+  ]},
+  {dimension:"关系边界",stem:"别人未经允许翻你的手机，你通常。",options:[
+    {text:"算了，都是自己人",score:3},
+    {text:"有点不舒服，但没说",score:2},
+    {text:"拿回手机，说“我不太喜欢这样”",score:1},
+    {text:"当场说“别翻我手机”",score:0}
+  ]},
+  {dimension:"物质边界",stem:"朋友借钱一直没还，你通常。",options:[
+    {text:"不好意思提，算了",score:3},
+    {text:"暗示几次，没人回应就算了",score:2},
+    {text:"直接说“方便的时候还我”",score:1},
+    {text:"明确约定还款时间",score:0}
+  ]},
+  {dimension:"物质边界",stem:"一起吃饭总有人忘了带钱，你一般。",options:[
+    {text:"默默买单，不提",score:3},
+    {text:"心里有数，但先垫上",score:2},
+    {text:"当场说“这次我先出，下次你请”",score:1},
+    {text:"直接说“我们先AA吧”",score:0}
+  ]},
+  {dimension:"物质边界",stem:"别人让你帮买东西却没给钱，你通常。",options:[
+    {text:"先垫着，怕伤感情",score:3},
+    {text:"垫了，但事后有点闷",score:2},
+    {text:"说“你先转我，我再买”",score:1},
+    {text:"说“你自己买吧，我顺路不了”",score:0}
+  ]},
+  {dimension:"物质边界",stem:"合租室友总用你的东西，你一般。",options:[
+    {text:"算了，用就用吧",score:3},
+    {text:"心里不爽，但说不出口",score:2},
+    {text:"把东西收起来，暗示一下",score:1},
+    {text:"直接说“这个我自己要用”",score:0}
+  ]},
+  {dimension:"拒绝成本",stem:"说完“不”之后，你通常会。",options:[
+    {text:"反复回想对方是不是生气了",score:3},
+    {text:"会想一阵，但能过去",score:2},
+    {text:"说完就放下",score:1},
+    {text:"根本不记得自己拒绝过",score:0}
+  ]},
+  {dimension:"拒绝成本",stem:"拒绝别人之后，你更可能。",options:[
+    {text:"马上补一句解释，怕被误会",score:3},
+    {text:"补一句“不好意思”",score:2},
+    {text:"简单说明原因就好",score:1},
+    {text:"不需要额外解释",score:0}
+  ]},
+  {dimension:"拒绝成本",stem:"别人对你的拒绝表现出不高兴，你通常。",options:[
+    {text:"立刻改口答应",score:3},
+    {text:"心里很难受，但坚持了",score:2},
+    {text:"看一眼，继续自己的事",score:1},
+    {text:"那是他的情绪，不关我事",score:0}
+  ]},
+  {dimension:"拒绝成本",stem:"你拒绝过别人之后，关系通常会。",options:[
+    {text:"变冷，让你更不敢下次拒绝",score:3},
+    {text:"有点尴尬，过几天恢复",score:2},
+    {text:"没什么变化",score:1},
+    {text:"反而更舒服",score:0}
+  ]},
+  {dimension:"拒绝成本",stem:"想到要拒绝一个人，你身体的反应是。",options:[
+    {text:"心口发紧，提前好几天就开始想",score:3},
+    {text:"有点紧张，但能开口",score:2},
+    {text:"平静，说完就完了",score:1},
+    {text:"没什么感觉",score:0}
+  ]}
+];
+
+/* 四个档位：min / max 为边界柔软度闭区间；text 为分档解读；tips 为两条具体建议。 */
+const resultLevels = [
+  {
+    min:0,max:39,name:"边界清晰型",title:"你温和，但有一道看得见的门。",
+    text:"你不需要靠强硬来保护自己。该说不的时候你说得平静，也不附赠一大堆解释；别人越界，你能指出来，指完也不觉得亏欠谁。\n你很清楚自己的时间、情绪和东西分别在哪里结束，所以你很少因为别人的请求而突然崩掉。你的拒绝不带攻击性，也不带歉意过度，听的人反而更容易接受。\n偶尔你也会被说“太有原则”，但那不是冷淡。你只是把关系建立在清楚上，而不是建立在委屈上。这样的边界，反而让留下的人更舒服。\n你也会遇到特别会说的人，他们可能试着再推一下。那时不必解释太多，重复同一句话就好。边界不是一次性声明，而是每次被试探时，你依然平静地站在那里。你值得被尊重，不是因为你很强硬，而是因为你一直很清楚自己是谁；偶尔柔软一下也没关系，清醒的人最懂得什么时候放松。",
+    tips:[
+      "继续保持“拒绝不加解释”的习惯，一句“这次不行”就够了。",
+      "当别人越界时，第一次就轻轻说出来，别攒到爆发。"
+    ]
+  },
+  {
+    min:40,max:59,name:"弹性边界型",title:"你有边界，只是偶尔会让一让。",
+    text:"你不是没有边界，只是边界会看人、看场合。对熟一点的人你能拒绝，对不太熟的人反而不好意思；状态好的时候你很稳，累了的时候就会退让。\n你最常吃亏的地方，是那些看起来很小的事：帮一次忙、听一阵抱怨、垫一笔钱。单次都不算什么，但累积起来会让你在某天突然不想说话。\n你的边界不需要变得刀枪不入，只需要更一致一点。把“看情况”改成“先看自己的余量”，你会轻松很多。\n你可以把边界写成几句固定的话，提前想好，临场就不用纠结。比如“我这周排满了”“这个我不太方便”。说多了，你会发现对方其实很平静，紧张的大多只有你自己。别把一致性理解成冷漠，你只是在练习，把“我”放回每一次决定里。",
+    tips:[
+      "给自己设一条简单规则：晚上九点后不处理工作消息，不用特别解释。",
+      "别人提请求时先问自己“我现在有余力吗”，再决定答不答应。"
+    ]
+  },
+  {
+    min:60,max:79,name:"柔软退让型",title:"你不是没脾气，是太怕麻烦别人。",
+    text:"你很少明确拒绝，因为在你心里，拒绝等于让关系降温。于是你先答应、先忍、先替别人想好台阶，自己的不舒服放在最后处理。\n你的边界更像一层薄纸：平时看着也在，但别人一用力就穿过去了。事后你会生气，但那股气多半对着自己——气自己当时怎么没说出来。\n你不需要变成一个很强硬的人。你只需要把“对不起”换成“我知道了”，把“我随便”换成“我想这样”。边界感不是吵架，是提前把话说清楚。\n你拒绝之后最难受的，往往不是对方的反应，而是自己心里那句“我是不是太自私”。请把它换成“我只是先照顾了自己”，这句话更接近事实，也更容易让你睡得着。边界感不是突然变硬，而是一次比一次少委屈自己；你已经开始了，慢慢来，真的。",
+    tips:[
+      "准备三句固定拒绝话术，背下来，紧张时直接用，不用临场组织语言。",
+      "每次说完“不”之后，不追加解释，看看对方其实没那么在意。"
+    ]
+  },
+  {
+    min:80,max:100,name:"过度让渡型",title:"你把门开得太大，谁都能进来。",
+    text:"你很难说出那个“不”字。别人一开口，你身体比脑子先答应；等回过神来，事情已经落在你头上了。你不是没有底线，只是你的底线总是让别人先过。\n你怕的不是帮忙本身，而是拒绝之后那几秒钟的空气。为了避开那几秒，你可以接下不属于你的活、忍下不舒服的话、把自己的时间让出去一大半。\n你不需要一夜之间变得强硬。先从最轻的一件事开始：点餐时说出自己想吃什么。边界感是一点点练出来的，练一次，你就多拿回一点自己。\n你不必等到忍无可忍才开口。最轻的边界，是说话时停半秒，再决定要不要答应。那半秒里，你有机会把自己放回这道题里。每一次小小的不让步，都是在告诉自己：我的感受也算数。这件事不需要别人批准，你自己认就行。",
+    tips:[
+      "从今天起，任何请求都先回“我看一下安排，晚点答复你”，把自动答应改成缓冲。",
+      "把手机备忘录里写下三条不可让步的事，越界时只看那三条，不临场犹豫。"
+    ]
+  }
+];
+
+/* 五个维度的固定顺序，雷达图与计分都按这个顺序来 */
+const dimensionOrder = ["时间边界","情绪边界","关系边界","物质边界","拒绝成本"];
+
+/* =========================================================
+   逻辑区：下面是运行逻辑，一般不需要改动
+   ========================================================= */
+(function(){
+  const $ = function(s){return document.querySelector(s)};
+  const screens = ['intro','quiz','loading','result'];
+  let current = 0;
+  let answers = new Array(questions.length).fill(-1); // 存选项下标，-1 表示未答
+  let lastState = null;
+
+  function show(name){
+    screens.forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.classList.toggle('active', id===name);
+    });
+    window.scrollTo(0,0);
+  }
+
+  function renderQuiz(){
+    var q = questions[current];
+    $('#qIndex').textContent = '第 ' + (current+1) + ' / ' + questions.length + ' 题';
+    $('#qDim').textContent = q.dimension;
+    $('#progressFill').style.width = (((current+1)/questions.length)*100) + '%';
+    $('#stem').textContent = q.stem;
+    var box = $('#options');
+    box.innerHTML = '';
+    var keys = ['A','B','C','D'];
+    q.options.forEach(function(opt,i){
+      var b = document.createElement('button');
+      b.className = 'option' + (answers[current]===i ? ' selected' : '');
+      b.setAttribute('type','button');
+      var k = document.createElement('span');
+      k.className = 'opt-key';
+      k.textContent = keys[i] || String(i+1);
+      var t = document.createElement('span');
+      t.className = 'opt-text';
+      t.textContent = opt.text;
+      b.appendChild(k); b.appendChild(t);
+      b.addEventListener('click',function(){ choose(i); });
+      box.appendChild(b);
+    });
+    $('#backBtn').style.visibility = current===0 ? 'hidden' : 'visible';
+  }
+
+  function choose(idx){
+    if(idx<0 || idx>=questions[current].options.length || current<0 || current>=questions.length) return;
+    answers[current] = idx;
+    if(current < questions.length-1){
+      current++;
+      renderQuiz();
+    }else{
+      show('loading');
+      window.setTimeout(showResult,1000);
+    }
+  }
+
+  function calc(){
+    var dimScores = {};
+    dimensionOrder.forEach(function(dim){
+      var idxs = [];
+      questions.forEach(function(q,i){ if(q.dimension===dim) idxs.push(i); });
+      var raw = 0;
+      idxs.forEach(function(i){
+        var a = answers[i];
+        raw += (a>=0 ? questions[i].options[a].score : 0);
+      });
+      dimScores[dim] = Math.round(raw/(idxs.length*3)*100);
+    });
+    var total = Math.round(dimensionOrder.reduce(function(s,d){return s+dimScores[d];},0)/dimensionOrder.length);
+    var level = resultLevels.filter(function(l){return total>=l.min && total<=l.max;})[0] || resultLevels[resultLevels.length-1];
+    return {total:total,dimScores:dimScores,level:level};
+  }
+
+  function showResult(){
+    // 未完成不允许进入结果页
+    if(answers.some(function(a){return a<0;})) { current=0; renderQuiz(); show('quiz'); return; }
+    var state = calc();
+    lastState = state;
+    $('#scoreNum').textContent = state.total;
+    $('#tierName').textContent = state.level.name;
+    $('#tierTitle').textContent = state.level.title;
+    $('#interpretation').textContent = state.level.text;
+    $('#tips').innerHTML = state.level.tips.map(function(t,i){
+      return '<div class="tip"><span class="idx">' + (i+1) + '</span><span></span></div>';
+    }).join('');
+    Array.prototype.forEach.call($('#tips').querySelectorAll('.tip'),function(el,i){
+      el.querySelector('span:last-child').textContent = state.level.tips[i];
+    });
+    drawRadar($('#radar'),state.dimScores);
+    show('result');
+  }
+
+  /* 雷达图：原生 canvas 绘制，无外部依赖 */
+  function paintRadar(ctx,cx,cy,r,scores,fs){
+    fs = fs || 1;
+    var n = dimensionOrder.length;
+    var angles = dimensionOrder.map(function(_,i){return -Math.PI/2 + i*2*Math.PI/n;});
+    ctx.save();
+    ctx.lineWidth = 1;
+    for(var ring=1;ring<=4;ring++){
+      ctx.beginPath();
+      angles.forEach(function(a,i){
+        var x=cx+Math.cos(a)*r*ring/4, y=cy+Math.sin(a)*r*ring/4;
+        if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = ring===4 ? '#E2D6CF' : '#EEE6E1';
+      ctx.stroke();
+    }
+    angles.forEach(function(a){
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+      ctx.strokeStyle='#E9DFD9'; ctx.stroke();
+    });
+    ctx.beginPath();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+    });
+    ctx.closePath();
+    ctx.fillStyle='rgba(185,120,107,.22)'; ctx.fill();
+    ctx.strokeStyle='#B9786B'; ctx.lineWidth=2; ctx.stroke();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      ctx.beginPath(); ctx.arc(x,y,3.5*fs,0,Math.PI*2);
+      ctx.fillStyle='#9C5F54'; ctx.fill();
+    });
+    ctx.textBaseline='middle';
+    var lo = 18*fs;
+    angles.forEach(function(a,i){
+      var name = dimensionOrder[i];
+      var lx = cx+Math.cos(a)*(r+lo), ly = cy+Math.sin(a)*(r+lo);
+      var y = ly;
+      if(i===0) y = cy-(r+lo+10*fs);
+      if(i===2 || i===3) y = ly + 5*fs;
+      ctx.textAlign = i===0 ? 'center' : (Math.cos(a)>0 ? 'left' : 'right');
+      ctx.font = '600 ' + (13*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#7C726C';
+      ctx.fillText(name,lx,y);
+      ctx.font = (11*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#B9786B';
+      ctx.fillText(scores[name] + '',lx,y+16*fs);
+    });
+    ctx.restore();
+  }
+
+  function drawRadar(canvas,scores){
+    var w = canvas.clientWidth || 320, h = 260;
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w*dpr);
+    canvas.height = Math.round(h*dpr);
+    canvas.style.height = h + 'px';
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    paintRadar(ctx,w/2,h/2+6,Math.min(w,h)*0.29,scores,1);
+  }
+
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function wrapText(ctx,text,maxWidth,maxLines){
+    var out=[], line='';
+    for(var i=0;i<text.length;i++){
+      var ch=text.charAt(i);
+      if(ch==='\n'){ if(line){out.push(line);line='';} if(out.length>=maxLines-1) break; continue; }
+      if(ctx.measureText(line+ch).width>maxWidth && line){
+        out.push(line); line=ch;
+        if(out.length>=maxLines-1) break;
+      }else{ line += ch; }
+    }
+    if(line && out.length<maxLines) out.push(line);
+    return out;
+  }
+
+  function makeShareImage(state){
+    var c = document.createElement('canvas');
+    c.width=640; c.height=1000;
+    var ctx=c.getContext('2d');
+    var g=ctx.createLinearGradient(0,0,640,1000);
+    g.addColorStop(0,'#F7F4F1'); g.addColorStop(1,'#EFEAE6');
+    ctx.fillStyle=g; ctx.fillRect(0,0,640,1000);
+    ctx.save();
+    ctx.shadowColor='rgba(90,70,60,.14)'; ctx.shadowBlur=34; ctx.shadowOffsetY=12;
+    ctx.fillStyle='#FFFDFB'; roundRect(ctx,30,30,580,940,32); ctx.fill();
+    ctx.restore();
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillStyle='#A79D97'; ctx.font='500 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("边界感柔软度测评",320,86);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("边界柔软度",320,144);
+    var num=String(state.total);
+    ctx.font='700 96px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign='right'; ctx.fillStyle='#3A3431'; ctx.fillText(num,320+12,246);
+    ctx.textAlign='left'; ctx.font='400 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillStyle='#7C726C'; ctx.fillText('/100',320+20,240);
+    ctx.textAlign='center';
+    ctx.fillStyle='#EFD9D2'; roundRect(ctx,232,296,176,44,22); ctx.fill();
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.name,320,326);
+    ctx.fillStyle='#3A3431'; ctx.font='600 24px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.title,320,376);
+    paintRadar(ctx,320,590,128,state.dimScores,1.6);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 20px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('想对你说',320,790);
+    ctx.fillStyle='#3A3431'; ctx.font='400 21px -apple-system,"PingFang SC",sans-serif';
+    var lines = wrapText(ctx,state.level.text.replace(/\n/g,' '),490,4);
+    lines.forEach(function(line,i){ ctx.fillText(line,320,830+i*36); });
+    ctx.fillStyle='#A79D97'; ctx.font='400 17px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('结果仅用于自我觉察 · 不构成诊断',320,965);
+    return c.toDataURL('image/png');
+  }
+
+  function restart(){
+    answers = new Array(questions.length).fill(-1);
+    current = 0;
+    lastState = null;
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    renderQuiz();
+    show('quiz');
+  }
+
+  /* 事件绑定 */
+  $('#startBtn').addEventListener('click',function(){
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    current=0; renderQuiz(); show('quiz');
+  });
+  $('#backBtn').addEventListener('click',function(){
+    if(current>0){ current--; renderQuiz(); }
+  });
+  $('#againBtn').addEventListener('click',restart);
+  $('#saveBtn').addEventListener('click',function(){
+    if(!lastState) return;
+    try{
+      $('#shareImg').src = makeShareImage(lastState);
+      $('#overlay').classList.add('show');
+    }catch(e){
+      window.alert('生成图片失败，请用截图保存这张结果卡片。');
+    }
+  });
+  $('#overlayClose').addEventListener('click',function(){ $('#overlay').classList.remove('show'); });
+  $('#overlay').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('show'); });
+
+  /* 容错：中途刷新回到第一题；未完成无法跳结果页 */
+  var started = false;
+  try{ started = sessionStorage.getItem('emo_started')==='1'; }catch(e){}
+  if(started){ current=0; renderQuiz(); show('quiz'); }
+  else { show('intro'); }
+})();
+</script>
+</body>
+</html>

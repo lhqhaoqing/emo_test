@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="format-detection" content="telephone=no">
+<title>打工人摸鱼流派测评</title>
+<style>
+/* ===== 配色与设计变量：想换风格只改这里 ===== */
+:root{
+  --bg-top:#F7F4F1;
+  --bg-bottom:#EFEAE6;
+  --card:#FFFDFB;
+  --ink:#3A3431;
+  --ink-soft:#7C726C;
+  --ink-faint:#A79D97;
+  --accent:#B9786B;
+  --accent-deep:#9C5F54;
+  --accent-soft:#EFD9D2;
+  --line:#EADFD9;
+  --line-soft:#F1E9E4;
+  --shadow:0 10px 34px rgba(90,70,60,.09);
+  --radius:22px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow-x:hidden;width:100%}
+body{
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  background:linear-gradient(165deg,var(--bg-top) 0%,var(--bg-bottom) 100%);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:0}
+canvas,img{max-width:100%;display:block}
+.app{
+  position:relative;
+  max-width:480px;
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  margin:0 auto;
+  padding:calc(20px + var(--safe-top)) 18px calc(28px + var(--safe-bottom));
+}
+.screen{display:none;animation:fade .32s ease both}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 封面 */
+.cover{min-height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center;padding:10px 4px}
+.cover-mark{font-size:14px;letter-spacing:2px;color:var(--accent-deep);margin-bottom:18px}
+.cover-orb{
+  width:118px;height:118px;border-radius:50%;margin:0 0 30px 4px;
+  background:radial-gradient(circle at 32% 28%,#FFF9F6 0%,#EBC9BF 46%,#C79386 100%);
+  box-shadow:0 18px 40px rgba(160,110,95,.2),inset 0 0 0 1px rgba(255,255,255,.6);
+}
+.cover h1{font-size:38px;line-height:1.28;margin:0 0 18px;letter-spacing:1px;font-weight:700}
+.cover p.sub{font-size:16px;color:var(--ink-soft);margin:0 0 8px;line-height:1.8}
+.cover p.sub b{color:var(--ink);font-weight:600}
+.cover-note{font-size:13px;color:var(--ink-faint);margin-top:22px;line-height:1.7}
+
+/* 主按钮 */
+.btn-primary{
+  width:100%;min-height:56px;margin-top:34px;border-radius:16px;
+  background:linear-gradient(135deg,var(--accent) 0%,var(--accent-deep) 100%);
+  color:#fff;font-size:17px;font-weight:600;letter-spacing:1px;
+  box-shadow:0 10px 22px rgba(156,95,84,.22);
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+.btn-primary:active{transform:scale(.985);box-shadow:0 6px 14px rgba(156,95,84,.18)}
+
+/* 答题页 */
+.quiz-top{padding:2px 2px 0}
+.progress-track{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent-soft),var(--accent));transition:width .3s ease}
+.q-meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:16px;color:var(--ink-soft)}
+.q-meta .dim{font-size:14px;color:var(--ink-faint);letter-spacing:.5px}
+.q-card{
+  margin-top:16px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:26px 20px 22px;
+}
+.stem{font-size:21px;line-height:1.62;font-weight:600;margin:0 0 22px;letter-spacing:.3px}
+.options{display:flex;flex-direction:column;gap:12px}
+.option{
+  width:100%;min-height:60px;display:flex;align-items:center;gap:13px;text-align:left;
+  padding:13px 15px;border:1.5px solid var(--line);border-radius:16px;background:#fff;
+  font-size:16px;line-height:1.55;color:var(--ink);
+  transition:border-color .18s,background .18s,transform .18s;
+}
+.option:active{transform:scale(.985)}
+.option.selected{border-color:var(--accent);background:#FDF7F4}
+.opt-key{
+  flex:0 0 28px;height:28px;border-radius:50%;border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ink-faint);
+}
+.option.selected .opt-key{background:var(--accent);border-color:var(--accent);color:#fff}
+.opt-text{flex:1}
+.back-btn{
+  min-height:44px;margin-top:14px;padding:10px 14px;background:transparent;
+  color:var(--ink-soft);font-size:16px;display:flex;align-items:center;gap:6px;
+}
+.back-btn[style*="hidden"]{visibility:hidden}
+
+/* 计算中 */
+.loading{min-height:calc(100vh - 60px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.spinner{width:52px;height:52px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading h2{font-size:19px;margin:26px 0 8px;font-weight:600}
+.loading p{font-size:15px;color:var(--ink-faint);margin:0}
+
+/* 结果页 */
+.result-head{text-align:center;padding:8px 0 2px}
+.result-head .label{font-size:14px;letter-spacing:2px;color:var(--ink-faint)}
+.result-head .number{font-size:64px;line-height:1.1;font-weight:700;letter-spacing:-1px;margin:6px 0 0}
+.result-head .number small{font-size:18px;color:var(--ink-soft);font-weight:500;letter-spacing:0;margin-left:4px}
+.result-card{
+  margin-top:18px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 16px 22px;
+}
+#radar{width:100%;height:260px}
+.tier-line{text-align:center;margin:6px 0 18px}
+.tier-badge{display:inline-block;padding:6px 18px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep);font-size:16px;font-weight:600}
+.tier-title{font-size:21px;font-weight:600;line-height:1.5;margin:14px 4px 0}
+.section-label{font-size:14px;letter-spacing:1.5px;color:var(--accent-deep);margin:22px 2px 10px;font-weight:600}
+.interpret{font-size:16px;line-height:1.9;color:var(--ink);white-space:pre-line;margin:0 2px}
+.tips{display:flex;flex-direction:column;gap:10px;margin:0 2px}
+.tip{display:flex;gap:12px;background:#FBF7F4;border:1px solid var(--line-soft);border-radius:15px;padding:14px 15px;font-size:16px;line-height:1.7}
+.tip .idx{flex:0 0 24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent-deep);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.save-area{margin-top:20px;display:flex;flex-direction:column;gap:10px}
+.btn-save{
+  width:100%;min-height:52px;border-radius:15px;border:1.5px solid var(--accent);
+  background:transparent;color:var(--accent-deep);font-size:17px;font-weight:600;
+}
+.btn-save:active,.btn-again:active{transform:scale(.985)}
+.btn-again{
+  width:100%;min-height:52px;border-radius:15px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;
+}
+.save-hint{font-size:14px;color:var(--ink-faint);text-align:center;line-height:1.7;margin-top:2px}
+.disclaimer{font-size:13px;color:var(--ink-faint);text-align:center;line-height:1.7;margin:18px 6px 0}
+
+/* 保存图片浮层 */
+.overlay{position:fixed;inset:0;z-index:99;background:rgba(45,34,29,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.show{display:flex}
+.overlay-inner{width:100%;max-width:360px;background:var(--card);border-radius:20px;padding:14px 14px 18px;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+.overlay-inner img{width:100%;border-radius:12px}
+.overlay-inner p{font-size:14px;color:var(--ink-soft);text-align:center;line-height:1.7;margin:12px 0 0}
+.overlay-close{width:100%;min-height:46px;margin-top:10px;border-radius:12px;background:var(--line-soft);color:var(--ink-soft);font-size:16px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 封面 -->
+  <section id="intro" class="screen">
+    <div class="cover">
+      <div class="cover-mark">身份觉察 · 24 题</div>
+      <div class="cover-orb" aria-hidden="true"></div>
+      打工人摸鱼<br>流派测评
+      <p class="sub">你是假装忙碌型，<br>还是<b>精准隐身型</b>。</p>
+      <p class="sub">24 道题 · 约 3 分钟 · 单手就能做完</p>
+      <button id="startBtn" class="btn-primary">开始测评 →</button>
+      <p class="cover-note">结果仅用于自我觉察，不构成任何诊断或治疗建议。</p>
+    </div>
+  </section>
+
+  <!-- 答题 -->
+  <section id="quiz" class="screen">
+    <div class="quiz-top">
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="q-meta"><span id="qIndex">第 1 / 24 题</span><span id="qDim" class="dim"></span></div>
+    </div>
+    <div class="q-card">
+      <h2 id="stem" class="stem"></h2>
+      <div id="options" class="options"></div>
+    </div>
+    <button id="backBtn" class="back-btn">← 上一题，改一下</button>
+  </section>
+
+  <!-- 计算中 -->
+  <section id="loading" class="screen">
+    <div class="loading">
+      <div class="spinner"></div>
+      <h2>正在为你计算…</h2>
+      <p>把那些没说出口的话，先安放好</p>
+    </div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="result" class="screen">
+    <div class="result-head">
+      <div class="label">YOUR RESULT</div>
+      <div class="number"><span id="scoreNum">0</span><small>/ 100</small></div>
+      <div style="font-size:15px;color:var(--ink-soft);margin-top:2px">摸鱼指数</div>
+    </div>
+    <div class="result-card">
+      <canvas id="radar" aria-label="五维雷达图"></canvas>
+      <div class="tier-line">
+        <span id="tierName" class="tier-badge"></span>
+        <div id="tierTitle" class="tier-title"></div>
+      </div>
+      <div class="section-label">想对你说的话</div>
+      <p id="interpretation" class="interpret"></p>
+      <div class="section-label">可以试一试</div>
+      <div id="tips" class="tips"></div>
+    </div>
+    <div class="save-area">
+      <button id="saveBtn" class="btn-save">保存图片</button>
+      <div class="save-hint">点击生成卡片后，长按图片保存到相册</div>
+      <button id="againBtn" class="btn-again">再来一次</button>
+    </div>
+    <p class="disclaimer">测评仅供自我觉察与分享，不代表医学或心理诊断。</p>
+  </section>
+
+</div>
+
+<!-- 保存图片浮层 -->
+<div id="overlay" class="overlay">
+  <div class="overlay-inner">
+    <img id="shareImg" alt="测评结果卡片">
+    <p>iOS 长按图片保存 · 安卓可长按或点右上角分享</p>
+    <button id="overlayClose" class="overlay-close">关闭</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   数据区：改题目、改身份档位、改权重，只需要动这一段
+   ========================================================= */
+
+/* 24 道题；每题 option 的 score 为 0~3，分数越高越接近该测评主题。 */
+const questions = [
+  {dimension:"隐身术",stem:"开会时你通常坐在。",options:[
+    {text:"角落，方便低头记笔记",score:3},
+    {text:"中间偏后",score:2},
+    {text:"前排但偶尔走神",score:1},
+    {text:"正中间，随时被点名",score:0}
+  ]},
+  {dimension:"隐身术",stem:"群里@全体成员的任务，你一般。",options:[
+    {text:"先不认领，看看谁接",score:3},
+    {text:"等别人分派",score:2},
+    {text:"主动接一小块",score:1},
+    {text:"立刻认领",score:0}
+  ]},
+  {dimension:"隐身术",stem:"领导从工位旁经过，你屏幕通常。",options:[
+    {text:"停在文档，手指在键盘上",score:3},
+    {text:"开着工作表格",score:2},
+    {text:"刚切回工作页面",score:1},
+    {text:"本来就在干活",score:0}
+  ]},
+  {dimension:"隐身术",stem:"临时加的活，你第一句常是。",options:[
+    {text:"“这个归谁负责来着”",score:3},
+    {text:"“我看看排期”",score:2},
+    {text:"“我现在能接一点”",score:1},
+    {text:"“我来”",score:0}
+  ]},
+  {dimension:"隐身术",stem:"跨部门协作时，你更像。",options:[
+    {text:"只在必要节点出现",score:3},
+    {text:"消息及时回，但不主动",score:2},
+    {text:"经常冒泡",score:1},
+    {text:"全程跟着",score:0}
+  ]},
+  {dimension:"忙碌表演",stem:"你桌面上最常开着。",options:[
+    {text:"密密麻麻的表格和待办",score:3},
+    {text:"工作文档加聊天窗",score:2},
+    {text:"偶尔刷一下网页",score:1},
+    {text:"就一个页面",score:0}
+  ]},
+  {dimension:"忙碌表演",stem:"有人路过你工位，你通常会。",options:[
+    {text:"皱眉盯着屏幕，敲两下键盘",score:3},
+    {text:"正常看屏幕",score:2},
+    {text:"抬头打招呼",score:1},
+    {text:"正在和别人聊天",score:0}
+  ]},
+  {dimension:"忙碌表演",stem:"下班前半小时，你一般。",options:[
+    {text:"整理文档，显得很忙",score:3},
+    {text:"收尾明天的事",score:2},
+    {text:"收拾东西准备走",score:1},
+    {text:"已经关电脑",score:0}
+  ]},
+  {dimension:"忙碌表演",stem:"你回复“在忙，稍等”的频率。",options:[
+    {text:"每天好几次",score:3},
+    {text:"偶尔",score:2},
+    {text:"很少",score:1},
+    {text:"几乎不说",score:0}
+  ]},
+  {dimension:"忙碌表演",stem:"周报里你最喜欢写。",options:[
+    {text:"过程很满，结果待续",score:3},
+    {text:"进展加风险",score:2},
+    {text:"结果为主",score:1},
+    {text:"数据说话",score:0}
+  ]},
+  {dimension:"边界收割",stem:"下班后工作群响，你通常。",options:[
+    {text:"设置免打扰，明早看",score:3},
+    {text:"看一眼，不回",score:2},
+    {text:"回一句“明天处理”",score:1},
+    {text:"立刻回复",score:0}
+  ]},
+  {dimension:"边界收割",stem:"午休被叫去开会，你一般。",options:[
+    {text:"先吃完再说，反正不急",score:3},
+    {text:"有点烦，但还是去了",score:2},
+    {text:"准时到",score:1},
+    {text:"提前到",score:0}
+  ]},
+  {dimension:"边界收割",stem:"别人甩锅过来，你通常。",options:[
+    {text:"“这个我这边没参与，得看记录”",score:3},
+    {text:"“我记得不是我负责”",score:2},
+    {text:"先接下再说",score:1},
+    {text:"默默背了",score:0}
+  ]},
+  {dimension:"边界收割",stem:"周末被拉进工作群讨论，你。",options:[
+    {text:"看消息，不发言",score:3},
+    {text:"回个表情",score:2},
+    {text:"参与一点",score:1},
+    {text:"全程跟进",score:0}
+  ]},
+  {dimension:"边界收割",stem:"被安排额外任务，你更常说。",options:[
+    {text:"“现在排期满了，能排到下周吗”",score:3},
+    {text:"“我尽量”",score:2},
+    {text:"“好的”",score:1},
+    {text:"“马上做”",score:0}
+  ]},
+  {dimension:"节奏掌控",stem:"你一天里效率最高的时段。",options:[
+    {text:"上午刚到，先干完一件",score:3},
+    {text:"午后",score:2},
+    {text:"快下班前",score:1},
+    {text:"全天均匀",score:0}
+  ]},
+  {dimension:"节奏掌控",stem:"你的待办清单通常。",options:[
+    {text:"只写三件真正要紧的",score:3},
+    {text:"写五六件",score:2},
+    {text:"写得满满的",score:1},
+    {text:"不写",score:0}
+  ]},
+  {dimension:"节奏掌控",stem:"遇到长会议，你通常。",options:[
+    {text:"提前想好走神的时间点",score:3},
+    {text:"中间记点自己的事",score:2},
+    {text:"认真听",score:1},
+    {text:"主动发言",score:0}
+  ]},
+  {dimension:"节奏掌控",stem:"任务提前做完了，你会。",options:[
+    {text:"不声张，留点缓冲",score:3},
+    {text:"汇报一下",score:2},
+    {text:"主动要新活",score:1},
+    {text:"问还有什么安排",score:0}
+  ]},
+  {dimension:"节奏掌控",stem:"你理想的工作节奏是。",options:[
+    {text:"紧两天松一天",score:3},
+    {text:"有节奏地推进",score:2},
+    {text:"天天饱和",score:1},
+    {text:"越快越好",score:0}
+  ]},
+  {dimension:"回血效率",stem:"摸完一条鱼之后，你通常。",options:[
+    {text:"真的能缓过来",score:3},
+    {text:"好一点",score:2},
+    {text:"有点愧疚",score:1},
+    {text:"越摸越累",score:0}
+  ]},
+  {dimension:"回血效率",stem:"午休刷了半小时手机，下午你。",options:[
+    {text:"精神恢复",score:3},
+    {text:"还行",score:2},
+    {text:"眼睛累",score:1},
+    {text:"更不想干活",score:0}
+  ]},
+  {dimension:"回血效率",stem:"你会给自己安排无所事事的时间吗。",options:[
+    {text:"每天都有",score:3},
+    {text:"偶尔",score:2},
+    {text:"很少",score:1},
+    {text:"从不允许",score:0}
+  ]},
+  {dimension:"回血效率",stem:"下班走出公司的那一刻，你。",options:[
+    {text:"整个人轻盈了",score:3},
+    {text:"松一口气",score:2},
+    {text:"还在想工作",score:1},
+    {text:"继续接电话",score:0}
+  ]}
+];
+
+/* 四个档位：min / max 为摸鱼指数闭区间；text 为分档解读；tips 为两条具体建议。 */
+const resultLevels = [
+  {
+    min:0,max:39,name:"纯干活型",title:"你把摸鱼当成漏洞，不是功能。",
+    text:"你不太会假装忙，因为你本来就在忙。任务来了你接，会议开了你听，休息对你来说更像一种浪费时间的愧疚来源。\n你不是不懂省力，只是不放心把事情留到后面。你的可靠是被验证出来的，代价是电量常常在你意识到之前就见底了。\n偶尔试着把“我先歇十分钟”说出口。休息不是偷懒的近亲，它是让你下午还能继续正常运转的维护动作。\n你之所以停不下来，有时是因为怕一停就被落下。可工作不是一场不能眨眼的比赛。把休息写进日程，像对待会议一样对待它，你会发现自己反而更稳。你值得在下班后拥有完整的晚上，而不是一边躺着一边想还有事没做；真正的可靠，是可以持续，而不是一直耗尽。\n你按自己的节奏来就好，不必和任何人比对。",
+    tips:[
+      "每天设一个十分钟的空档，不处理消息，也不解释自己在干嘛。",
+      "把待办从十件减到三件，做完再补，看看世界有没有塌。"
+    ]
+  },
+  {
+    min:40,max:59,name:"偶尔透气型",title:"你会喘口气，但不会真的停下来。",
+    text:"你会摸鱼，但摸得很克制。刷五分钟手机、去接杯水、午休多坐一会儿，这些就是你的全部放松。你不允许自己真正停太久，因为一停下来就会想到还有事没做。\n你的摸鱼更像换气，不是休息。身体离开了工位，脑子还挂在待办清单上，所以回来之后并没有真的满血。\n可以试着把透气升级成真正的暂停：不看消息、不盘算下一步。哪怕只有十分钟，也要让大脑确认“现在不是工作时间”。\n你的透气方式太像工作了：定时、克制、还带点愧疚。试着把其中一次改成真正的空白，不看消息、不设目标、不复盘。哪怕只有十分钟，也让大脑确认“现在不是上班时间”。摸鱼不是罪恶，是你在给自己做维护；维护做够了，机器才不会突然停机。",
+    tips:[
+      "给休息设一个物理动作：离开工位、接杯水、看窗外，三件事做完再回来。",
+      "午休的后半段不刷工作群，让脑子真的下班一次。"
+    ]
+  },
+  {
+    min:60,max:79,name:"精准隐身型",title:"你不是不干活，是只干该干的。",
+    text:"你很清楚哪些事必须做、哪些事可以晚点做。你不会主动揽活，也不会真的把事搞砸；你在会议里安静，在关键节点出现，交付的东西刚好够用。\n你的摸鱼不是偷懒，是一种节奏管理。你把精力留给真正重要的部分，其余的维持体面即可。别人未必看得出来，但你自己知道省下了多少无谓消耗。\n要留意的是别把隐身演成消失。该露面的时候露一次脸，你的省力才不会被误读成不在状态。\n你的省力很聪明，但别让它变成别人眼里的失联。该出现的时候出现一次，比发十条消息都管用。你不需要一直亮着，只要在该亮的时候亮一下。把省下来的精力用在恢复上，而不是用来焦虑“我是不是太滑头”；你心里清楚自己交付了什么，这就够了。",
+    tips:[
+      "每周主动同步一次进展，哪怕只有三行，省掉别人来追问你的成本。",
+      "把“我看看排期”说成具体时间：“周四可以”，显得稳，也更省心。"
+    ]
+  },
+  {
+    min:80,max:100,name:"节奏大师型",title:"你把省力，做成了一门手艺。",
+    text:"你对工作节奏有一种近乎本能的掌控感。什么会可以走神、什么活可以排到下周、什么场面需要露一下脸，你心里有一张清楚的地图。\n你很少被无意义的忙碌裹挟。别人用“看起来很忙”证明自己在干活，你用结果说话，剩下的时间拿来回血。你的摸鱼不是逃避，是把能量分配到了刀刃上。\n唯一要小心的，是别把这套节奏用成默认面具。偶尔认真一次、主动一次，反而会让人更认可你平时的判断。\n你最厉害的地方，是知道什么值得用力、什么只要过关。这种判断比埋头苦干更稀缺。只是别把节奏感演成疏离，偶尔多说一句“我已经做了什么”，别人会更放心把事情交给你。把省力当成一种能力，但别当成面具；真实一点，你的轻松才不会变成别人的不放心。",
+    tips:[
+      "每月挑一件事做到明显超预期，让别人知道你的省力不是敷衍。",
+      "把省下来的时间固定用在恢复上，别让摸鱼变成另一种消耗。"
+    ]
+  }
+];
+
+/* 五个维度的固定顺序，雷达图与计分都按这个顺序来 */
+const dimensionOrder = ["隐身术","忙碌表演","边界收割","节奏掌控","回血效率"];
+
+/* =========================================================
+   逻辑区：下面是运行逻辑，一般不需要改动
+   ========================================================= */
+(function(){
+  const $ = function(s){return document.querySelector(s)};
+  const screens = ['intro','quiz','loading','result'];
+  let current = 0;
+  let answers = new Array(questions.length).fill(-1); // 存选项下标，-1 表示未答
+  let lastState = null;
+
+  function show(name){
+    screens.forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.classList.toggle('active', id===name);
+    });
+    window.scrollTo(0,0);
+  }
+
+  function renderQuiz(){
+    var q = questions[current];
+    $('#qIndex').textContent = '第 ' + (current+1) + ' / ' + questions.length + ' 题';
+    $('#qDim').textContent = q.dimension;
+    $('#progressFill').style.width = (((current+1)/questions.length)*100) + '%';
+    $('#stem').textContent = q.stem;
+    var box = $('#options');
+    box.innerHTML = '';
+    var keys = ['A','B','C','D'];
+    q.options.forEach(function(opt,i){
+      var b = document.createElement('button');
+      b.className = 'option' + (answers[current]===i ? ' selected' : '');
+      b.setAttribute('type','button');
+      var k = document.createElement('span');
+      k.className = 'opt-key';
+      k.textContent = keys[i] || String(i+1);
+      var t = document.createElement('span');
+      t.className = 'opt-text';
+      t.textContent = opt.text;
+      b.appendChild(k); b.appendChild(t);
+      b.addEventListener('click',function(){ choose(i); });
+      box.appendChild(b);
+    });
+    $('#backBtn').style.visibility = current===0 ? 'hidden' : 'visible';
+  }
+
+  function choose(idx){
+    if(idx<0 || idx>=questions[current].options.length || current<0 || current>=questions.length) return;
+    answers[current] = idx;
+    if(current < questions.length-1){
+      current++;
+      renderQuiz();
+    }else{
+      show('loading');
+      window.setTimeout(showResult,1000);
+    }
+  }
+
+  function calc(){
+    var dimScores = {};
+    dimensionOrder.forEach(function(dim){
+      var idxs = [];
+      questions.forEach(function(q,i){ if(q.dimension===dim) idxs.push(i); });
+      var raw = 0;
+      idxs.forEach(function(i){
+        var a = answers[i];
+        raw += (a>=0 ? questions[i].options[a].score : 0);
+      });
+      dimScores[dim] = Math.round(raw/(idxs.length*3)*100);
+    });
+    var total = Math.round(dimensionOrder.reduce(function(s,d){return s+dimScores[d];},0)/dimensionOrder.length);
+    var level = resultLevels.filter(function(l){return total>=l.min && total<=l.max;})[0] || resultLevels[resultLevels.length-1];
+    return {total:total,dimScores:dimScores,level:level};
+  }
+
+  function showResult(){
+    // 未完成不允许进入结果页
+    if(answers.some(function(a){return a<0;})) { current=0; renderQuiz(); show('quiz'); return; }
+    var state = calc();
+    lastState = state;
+    $('#scoreNum').textContent = state.total;
+    $('#tierName').textContent = state.level.name;
+    $('#tierTitle').textContent = state.level.title;
+    $('#interpretation').textContent = state.level.text;
+    $('#tips').innerHTML = state.level.tips.map(function(t,i){
+      return '<div class="tip"><span class="idx">' + (i+1) + '</span><span></span></div>';
+    }).join('');
+    Array.prototype.forEach.call($('#tips').querySelectorAll('.tip'),function(el,i){
+      el.querySelector('span:last-child').textContent = state.level.tips[i];
+    });
+    drawRadar($('#radar'),state.dimScores);
+    show('result');
+  }
+
+  /* 雷达图：原生 canvas 绘制，无外部依赖 */
+  function paintRadar(ctx,cx,cy,r,scores,fs){
+    fs = fs || 1;
+    var n = dimensionOrder.length;
+    var angles = dimensionOrder.map(function(_,i){return -Math.PI/2 + i*2*Math.PI/n;});
+    ctx.save();
+    ctx.lineWidth = 1;
+    for(var ring=1;ring<=4;ring++){
+      ctx.beginPath();
+      angles.forEach(function(a,i){
+        var x=cx+Math.cos(a)*r*ring/4, y=cy+Math.sin(a)*r*ring/4;
+        if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = ring===4 ? '#E2D6CF' : '#EEE6E1';
+      ctx.stroke();
+    }
+    angles.forEach(function(a){
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+      ctx.strokeStyle='#E9DFD9'; ctx.stroke();
+    });
+    ctx.beginPath();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+    });
+    ctx.closePath();
+    ctx.fillStyle='rgba(185,120,107,.22)'; ctx.fill();
+    ctx.strokeStyle='#B9786B'; ctx.lineWidth=2; ctx.stroke();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      ctx.beginPath(); ctx.arc(x,y,3.5*fs,0,Math.PI*2);
+      ctx.fillStyle='#9C5F54'; ctx.fill();
+    });
+    ctx.textBaseline='middle';
+    var lo = 18*fs;
+    angles.forEach(function(a,i){
+      var name = dimensionOrder[i];
+      var lx = cx+Math.cos(a)*(r+lo), ly = cy+Math.sin(a)*(r+lo);
+      var y = ly;
+      if(i===0) y = cy-(r+lo+10*fs);
+      if(i===2 || i===3) y = ly + 5*fs;
+      ctx.textAlign = i===0 ? 'center' : (Math.cos(a)>0 ? 'left' : 'right');
+      ctx.font = '600 ' + (13*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#7C726C';
+      ctx.fillText(name,lx,y);
+      ctx.font = (11*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#B9786B';
+      ctx.fillText(scores[name] + '',lx,y+16*fs);
+    });
+    ctx.restore();
+  }
+
+  function drawRadar(canvas,scores){
+    var w = canvas.clientWidth || 320, h = 260;
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w*dpr);
+    canvas.height = Math.round(h*dpr);
+    canvas.style.height = h + 'px';
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    paintRadar(ctx,w/2,h/2+6,Math.min(w,h)*0.29,scores,1);
+  }
+
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function wrapText(ctx,text,maxWidth,maxLines){
+    var out=[], line='';
+    for(var i=0;i<text.length;i++){
+      var ch=text.charAt(i);
+      if(ch==='\n'){ if(line){out.push(line);line='';} if(out.length>=maxLines-1) break; continue; }
+      if(ctx.measureText(line+ch).width>maxWidth && line){
+        out.push(line); line=ch;
+        if(out.length>=maxLines-1) break;
+      }else{ line += ch; }
+    }
+    if(line && out.length<maxLines) out.push(line);
+    return out;
+  }
+
+  function makeShareImage(state){
+    var c = document.createElement('canvas');
+    c.width=640; c.height=1000;
+    var ctx=c.getContext('2d');
+    var g=ctx.createLinearGradient(0,0,640,1000);
+    g.addColorStop(0,'#F7F4F1'); g.addColorStop(1,'#EFEAE6');
+    ctx.fillStyle=g; ctx.fillRect(0,0,640,1000);
+    ctx.save();
+    ctx.shadowColor='rgba(90,70,60,.14)'; ctx.shadowBlur=34; ctx.shadowOffsetY=12;
+    ctx.fillStyle='#FFFDFB'; roundRect(ctx,30,30,580,940,32); ctx.fill();
+    ctx.restore();
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillStyle='#A79D97'; ctx.font='500 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("打工人摸鱼流派测评",320,86);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("摸鱼指数",320,144);
+    var num=String(state.total);
+    ctx.font='700 96px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign='right'; ctx.fillStyle='#3A3431'; ctx.fillText(num,320+12,246);
+    ctx.textAlign='left'; ctx.font='400 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillStyle='#7C726C'; ctx.fillText('/100',320+20,240);
+    ctx.textAlign='center';
+    ctx.fillStyle='#EFD9D2'; roundRect(ctx,232,296,176,44,22); ctx.fill();
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.name,320,326);
+    ctx.fillStyle='#3A3431'; ctx.font='600 24px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.title,320,376);
+    paintRadar(ctx,320,590,128,state.dimScores,1.6);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 20px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('想对你说',320,790);
+    ctx.fillStyle='#3A3431'; ctx.font='400 21px -apple-system,"PingFang SC",sans-serif';
+    var lines = wrapText(ctx,state.level.text.replace(/\n/g,' '),490,4);
+    lines.forEach(function(line,i){ ctx.fillText(line,320,830+i*36); });
+    ctx.fillStyle='#A79D97'; ctx.font='400 17px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('结果仅用于自我觉察 · 不构成诊断',320,965);
+    return c.toDataURL('image/png');
+  }
+
+  function restart(){
+    answers = new Array(questions.length).fill(-1);
+    current = 0;
+    lastState = null;
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    renderQuiz();
+    show('quiz');
+  }
+
+  /* 事件绑定 */
+  $('#startBtn').addEventListener('click',function(){
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    current=0; renderQuiz(); show('quiz');
+  });
+  $('#backBtn').addEventListener('click',function(){
+    if(current>0){ current--; renderQuiz(); }
+  });
+  $('#againBtn').addEventListener('click',restart);
+  $('#saveBtn').addEventListener('click',function(){
+    if(!lastState) return;
+    try{
+      $('#shareImg').src = makeShareImage(lastState);
+      $('#overlay').classList.add('show');
+    }catch(e){
+      window.alert('生成图片失败，请用截图保存这张结果卡片。');
+    }
+  });
+  $('#overlayClose').addEventListener('click',function(){ $('#overlay').classList.remove('show'); });
+  $('#overlay').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('show'); });
+
+  /* 容错：中途刷新回到第一题；未完成无法跳结果页 */
+  var started = false;
+  try{ started = sessionStorage.getItem('emo_started')==='1'; }catch(e){}
+  if(started){ current=0; renderQuiz(); show('quiz'); }
+  else { show('intro'); }
+})();
+</script>
+</body>
+</html>

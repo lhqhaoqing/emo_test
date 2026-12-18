@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="format-detection" content="telephone=no">
+<title>手机电量人格测评</title>
+<style>
+/* ===== 配色与设计变量：想换风格只改这里 ===== */
+:root{
+  --bg-top:#F7F4F1;
+  --bg-bottom:#EFEAE6;
+  --card:#FFFDFB;
+  --ink:#3A3431;
+  --ink-soft:#7C726C;
+  --ink-faint:#A79D97;
+  --accent:#B9786B;
+  --accent-deep:#9C5F54;
+  --accent-soft:#EFD9D2;
+  --line:#EADFD9;
+  --line-soft:#F1E9E4;
+  --shadow:0 10px 34px rgba(90,70,60,.09);
+  --radius:22px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow-x:hidden;width:100%}
+body{
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  background:linear-gradient(165deg,var(--bg-top) 0%,var(--bg-bottom) 100%);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:0}
+canvas,img{max-width:100%;display:block}
+.app{
+  position:relative;
+  max-width:480px;
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  margin:0 auto;
+  padding:calc(20px + var(--safe-top)) 18px calc(28px + var(--safe-bottom));
+}
+.screen{display:none;animation:fade .32s ease both}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 封面 */
+.cover{min-height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center;padding:10px 4px}
+.cover-mark{font-size:14px;letter-spacing:2px;color:var(--accent-deep);margin-bottom:18px}
+.cover-orb{
+  width:118px;height:118px;border-radius:50%;margin:0 0 30px 4px;
+  background:radial-gradient(circle at 32% 28%,#FFF9F6 0%,#EBC9BF 46%,#C79386 100%);
+  box-shadow:0 18px 40px rgba(160,110,95,.2),inset 0 0 0 1px rgba(255,255,255,.6);
+}
+.cover h1{font-size:38px;line-height:1.28;margin:0 0 18px;letter-spacing:1px;font-weight:700}
+.cover p.sub{font-size:16px;color:var(--ink-soft);margin:0 0 8px;line-height:1.8}
+.cover p.sub b{color:var(--ink);font-weight:600}
+.cover-note{font-size:13px;color:var(--ink-faint);margin-top:22px;line-height:1.7}
+
+/* 主按钮 */
+.btn-primary{
+  width:100%;min-height:56px;margin-top:34px;border-radius:16px;
+  background:linear-gradient(135deg,var(--accent) 0%,var(--accent-deep) 100%);
+  color:#fff;font-size:17px;font-weight:600;letter-spacing:1px;
+  box-shadow:0 10px 22px rgba(156,95,84,.22);
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+.btn-primary:active{transform:scale(.985);box-shadow:0 6px 14px rgba(156,95,84,.18)}
+
+/* 答题页 */
+.quiz-top{padding:2px 2px 0}
+.progress-track{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent-soft),var(--accent));transition:width .3s ease}
+.q-meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:16px;color:var(--ink-soft)}
+.q-meta .dim{font-size:14px;color:var(--ink-faint);letter-spacing:.5px}
+.q-card{
+  margin-top:16px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:26px 20px 22px;
+}
+.stem{font-size:21px;line-height:1.62;font-weight:600;margin:0 0 22px;letter-spacing:.3px}
+.options{display:flex;flex-direction:column;gap:12px}
+.option{
+  width:100%;min-height:60px;display:flex;align-items:center;gap:13px;text-align:left;
+  padding:13px 15px;border:1.5px solid var(--line);border-radius:16px;background:#fff;
+  font-size:16px;line-height:1.55;color:var(--ink);
+  transition:border-color .18s,background .18s,transform .18s;
+}
+.option:active{transform:scale(.985)}
+.option.selected{border-color:var(--accent);background:#FDF7F4}
+.opt-key{
+  flex:0 0 28px;height:28px;border-radius:50%;border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ink-faint);
+}
+.option.selected .opt-key{background:var(--accent);border-color:var(--accent);color:#fff}
+.opt-text{flex:1}
+.back-btn{
+  min-height:44px;margin-top:14px;padding:10px 14px;background:transparent;
+  color:var(--ink-soft);font-size:16px;display:flex;align-items:center;gap:6px;
+}
+.back-btn[style*="hidden"]{visibility:hidden}
+
+/* 计算中 */
+.loading{min-height:calc(100vh - 60px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.spinner{width:52px;height:52px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading h2{font-size:19px;margin:26px 0 8px;font-weight:600}
+.loading p{font-size:15px;color:var(--ink-faint);margin:0}
+
+/* 结果页 */
+.result-head{text-align:center;padding:8px 0 2px}
+.result-head .label{font-size:14px;letter-spacing:2px;color:var(--ink-faint)}
+.result-head .number{font-size:64px;line-height:1.1;font-weight:700;letter-spacing:-1px;margin:6px 0 0}
+.result-head .number small{font-size:18px;color:var(--ink-soft);font-weight:500;letter-spacing:0;margin-left:4px}
+.result-card{
+  margin-top:18px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 16px 22px;
+}
+#radar{width:100%;height:260px}
+.tier-line{text-align:center;margin:6px 0 18px}
+.tier-badge{display:inline-block;padding:6px 18px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep);font-size:16px;font-weight:600}
+.tier-title{font-size:21px;font-weight:600;line-height:1.5;margin:14px 4px 0}
+.section-label{font-size:14px;letter-spacing:1.5px;color:var(--accent-deep);margin:22px 2px 10px;font-weight:600}
+.interpret{font-size:16px;line-height:1.9;color:var(--ink);white-space:pre-line;margin:0 2px}
+.tips{display:flex;flex-direction:column;gap:10px;margin:0 2px}
+.tip{display:flex;gap:12px;background:#FBF7F4;border:1px solid var(--line-soft);border-radius:15px;padding:14px 15px;font-size:16px;line-height:1.7}
+.tip .idx{flex:0 0 24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent-deep);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.save-area{margin-top:20px;display:flex;flex-direction:column;gap:10px}
+.btn-save{
+  width:100%;min-height:52px;border-radius:15px;border:1.5px solid var(--accent);
+  background:transparent;color:var(--accent-deep);font-size:17px;font-weight:600;
+}
+.btn-save:active,.btn-again:active{transform:scale(.985)}
+.btn-again{
+  width:100%;min-height:52px;border-radius:15px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;
+}
+.save-hint{font-size:14px;color:var(--ink-faint);text-align:center;line-height:1.7;margin-top:2px}
+.disclaimer{font-size:13px;color:var(--ink-faint);text-align:center;line-height:1.7;margin:18px 6px 0}
+
+/* 保存图片浮层 */
+.overlay{position:fixed;inset:0;z-index:99;background:rgba(45,34,29,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.show{display:flex}
+.overlay-inner{width:100%;max-width:360px;background:var(--card);border-radius:20px;padding:14px 14px 18px;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+.overlay-inner img{width:100%;border-radius:12px}
+.overlay-inner p{font-size:14px;color:var(--ink-soft);text-align:center;line-height:1.7;margin:12px 0 0}
+.overlay-close{width:100%;min-height:46px;margin-top:10px;border-radius:12px;background:var(--line-soft);color:var(--ink-soft);font-size:16px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 封面 -->
+  <section id="intro" class="screen">
+    <div class="cover">
+      <div class="cover-mark">身份觉察 · 24 题</div>
+      <div class="cover-orb" aria-hidden="true"></div>
+      手机电量<br>人格测评
+      <p class="sub">你的社交电量，<br>还剩<b>多少格</b>。</p>
+      <p class="sub">24 道题 · 约 3 分钟 · 单手就能做完</p>
+      <button id="startBtn" class="btn-primary">开始测评 →</button>
+      <p class="cover-note">结果仅用于自我觉察，不构成任何诊断或治疗建议。</p>
+    </div>
+  </section>
+
+  <!-- 答题 -->
+  <section id="quiz" class="screen">
+    <div class="quiz-top">
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="q-meta"><span id="qIndex">第 1 / 24 题</span><span id="qDim" class="dim"></span></div>
+    </div>
+    <div class="q-card">
+      <h2 id="stem" class="stem"></h2>
+      <div id="options" class="options"></div>
+    </div>
+    <button id="backBtn" class="back-btn">← 上一题，改一下</button>
+  </section>
+
+  <!-- 计算中 -->
+  <section id="loading" class="screen">
+    <div class="loading">
+      <div class="spinner"></div>
+      <h2>正在为你计算…</h2>
+      <p>把那些没说出口的话，先安放好</p>
+    </div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="result" class="screen">
+    <div class="result-head">
+      <div class="label">YOUR RESULT</div>
+      <div class="number"><span id="scoreNum">0</span><small>/ 100</small></div>
+      <div style="font-size:15px;color:var(--ink-soft);margin-top:2px">社交电量</div>
+    </div>
+    <div class="result-card">
+      <canvas id="radar" aria-label="五维雷达图"></canvas>
+      <div class="tier-line">
+        <span id="tierName" class="tier-badge"></span>
+        <div id="tierTitle" class="tier-title"></div>
+      </div>
+      <div class="section-label">想对你说的话</div>
+      <p id="interpretation" class="interpret"></p>
+      <div class="section-label">可以试一试</div>
+      <div id="tips" class="tips"></div>
+    </div>
+    <div class="save-area">
+      <button id="saveBtn" class="btn-save">保存图片</button>
+      <div class="save-hint">点击生成卡片后，长按图片保存到相册</div>
+      <button id="againBtn" class="btn-again">再来一次</button>
+    </div>
+    <p class="disclaimer">测评仅供自我觉察与分享，不代表医学或心理诊断。</p>
+  </section>
+
+</div>
+
+<!-- 保存图片浮层 -->
+<div id="overlay" class="overlay">
+  <div class="overlay-inner">
+    <img id="shareImg" alt="测评结果卡片">
+    <p>iOS 长按图片保存 · 安卓可长按或点右上角分享</p>
+    <button id="overlayClose" class="overlay-close">关闭</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   数据区：改题目、改身份档位、改权重，只需要动这一段
+   ========================================================= */
+
+/* 24 道题；每题 option 的 score 为 0~3，分数越高越接近该测评主题。 */
+const questions = [
+  {dimension:"待机耗电",stem:"早上醒来看到未读消息，你。",options:[
+    {text:"先看完再起",score:3},
+    {text:"洗漱完再看",score:2},
+    {text:"看一眼锁屏",score:1},
+    {text:"直接忽略",score:0}
+  ]},
+  {dimension:"待机耗电",stem:"一天没看手机，你。",options:[
+    {text:"有点想看",score:3},
+    {text:"还好",score:2},
+    {text:"挺舒服",score:1},
+    {text:"根本想不起来",score:0}
+  ]},
+  {dimension:"待机耗电",stem:"别人一天没回你消息，你。",options:[
+    {text:"会想是不是出事了",score:3},
+    {text:"有点在意",score:2},
+    {text:"应该在忙",score:1},
+    {text:"没感觉",score:0}
+  ]},
+  {dimension:"待机耗电",stem:"手机在旁边震动，你。",options:[
+    {text:"立刻拿起来",score:3},
+    {text:"看一眼",score:2},
+    {text:"等方便再看",score:1},
+    {text:"不理",score:0}
+  ]},
+  {dimension:"待机耗电",stem:"朋友圈更新，你。",options:[
+    {text:"刷完还看评论",score:3},
+    {text:"刷一遍",score:2},
+    {text:"偶尔看",score:1},
+    {text:"不刷",score:0}
+  ]},
+  {dimension:"充电方式",stem:"给你充电的方式是。",options:[
+    {text:"和人待在一起",score:3},
+    {text:"和熟人聊会儿",score:2},
+    {text:"独处、听歌",score:1},
+    {text:"睡觉、关机",score:0}
+  ]},
+  {dimension:"充电方式",stem:"忙完之后你最想。",options:[
+    {text:"找人吃饭说话",score:3},
+    {text:"有人陪着走走",score:2},
+    {text:"一个人洗个澡",score:1},
+    {text:"谁也别找我",score:0}
+  ]},
+  {dimension:"充电方式",stem:"周末给你充电的事通常是。",options:[
+    {text:"约朋友出门",score:3},
+    {text:"看一场电影",score:2},
+    {text:"在家看书",score:1},
+    {text:"什么都不做",score:0}
+  ]},
+  {dimension:"充电方式",stem:"心情低落时你更需要。",options:[
+    {text:"有人陪着",score:3},
+    {text:"有人听我说",score:2},
+    {text:"自己待着",score:1},
+    {text:"安静到睡着",score:0}
+  ]},
+  {dimension:"充电方式",stem:"一个人待太久之后，你。",options:[
+    {text:"开始想找人",score:3},
+    {text:"有点想聊天",score:2},
+    {text:"越待越舒服",score:1},
+    {text:"完全不想出门",score:0}
+  ]},
+  {dimension:"低电反应",stem:"电量低于百分之十时，你。",options:[
+    {text:"赶紧找充电器",score:3},
+    {text:"先省着用",score:2},
+    {text:"放一边不管",score:1},
+    {text:"等它自己关机",score:0}
+  ]},
+  {dimension:"低电反应",stem:"社交到一半没电了，你。",options:[
+    {text:"借充电宝继续",score:3},
+    {text:"找地方坐会儿",score:2},
+    {text:"提前告别",score:1},
+    {text:"正好想走",score:0}
+  ]},
+  {dimension:"低电反应",stem:"被人连续找了一天，你晚上。",options:[
+    {text:"还想聊一会儿",score:3},
+    {text:"只想安静",score:2},
+    {text:"已经不想回",score:1},
+    {text:"直接静音",score:0}
+  ]},
+  {dimension:"低电反应",stem:"低电量时你的脾气。",options:[
+    {text:"还挺好",score:3},
+    {text:"有点短",score:2},
+    {text:"容易烦",score:1},
+    {text:"一点就着",score:0}
+  ]},
+  {dimension:"低电反应",stem:"手机没电那几分钟，你。",options:[
+    {text:"很焦虑",score:3},
+    {text:"有点烦",score:2},
+    {text:"正好歇会儿",score:1},
+    {text:"挺轻松",score:0}
+  ]},
+  {dimension:"满电表现",stem:"满电出门的你通常。",options:[
+    {text:"一路都在联系别人",score:3},
+    {text:"该回就回",score:2},
+    {text:"只回重要的",score:1},
+    {text:"能不回就不回",score:0}
+  ]},
+  {dimension:"满电表现",stem:"充满电的晚上，你更可能。",options:[
+    {text:"约人续摊",score:3},
+    {text:"多聊几句",score:2},
+    {text:"看会儿剧",score:1},
+    {text:"直接睡",score:0}
+  ]},
+  {dimension:"满电表现",stem:"满电时你回复消息的速度。",options:[
+    {text:"秒回",score:3},
+    {text:"很快",score:2},
+    {text:"看心情",score:1},
+    {text:"隔天再说",score:0}
+  ]},
+  {dimension:"满电表现",stem:"状态好的时候，你给自己安排。",options:[
+    {text:"满满的社交",score:3},
+    {text:"一两个约会",score:2},
+    {text:"一个人的事",score:1},
+    {text:"彻底独处",score:0}
+  ]},
+  {dimension:"满电表现",stem:"别人说你“今天好在线”，你。",options:[
+    {text:"本来就是",score:3},
+    {text:"还行",score:2},
+    {text:"偶尔而已",score:1},
+    {text:"他们看错了",score:0}
+  ]},
+  {dimension:"省电策略",stem:"你最常用的省电方式是。",options:[
+    {text:"关闭后台通知",score:3},
+    {text:"少刷一会儿",score:2},
+    {text:"调暗屏幕",score:1},
+    {text:"直接关机",score:0}
+  ]},
+  {dimension:"省电策略",stem:"你给自己的社交限额是。",options:[
+    {text:"随时在线",score:3},
+    {text:"每天一两个场合",score:2},
+    {text:"一周几次",score:1},
+    {text:"能免则免",score:0}
+  ]},
+  {dimension:"省电策略",stem:"没电时你先保住。",options:[
+    {text:"所有重要联系",score:3},
+    {text:"家人和伴侣",score:2},
+    {text:"几个好友",score:1},
+    {text:"谁都不联系",score:0}
+  ]},
+  {dimension:"省电策略",stem:"你希望别人怎么理解你的已读不回。",options:[
+    {text:"他肯定在忙",score:3},
+    {text:"可能没看到",score:2},
+    {text:"需要点时间",score:1},
+    {text:"就是不想回",score:0}
+  ]}
+];
+
+/* 四个档位：min / max 为社交电量闭区间；text 为分档解读；tips 为两条具体建议。 */
+const resultLevels = [
+  {
+    min:0,max:39,name:"省电模式型",title:"你不是没电，是只留给必要的人。",
+    text:"你的社交电量本来就有限，所以你从不乱用。消息看得懂就回，没必要的不点开；场子能少去就少去，人多了你会提前给自己定好离场时间。\n你不是冷漠，只是很清楚自己的电池容量。你把电留给真正重要的人，所以那几段关系反而很深、很稳。别人有时觉得你难约，但约到了就知道你很投入。\n别因为别人一直在线就怀疑自己不够。省电模式不是故障，是一种节制的活法。只要你需要的人还能找到你，就够了。\n你不是没电，只是把电留给了真正重要的人。别人觉得你难约，但约到了就知道你很投入。这份节制让你很少透支，也让关系经得起时间。偶尔有人会误读你的沉默，那就说一句“我在，只是慢一点”；一句话就够，不必解释整块电池。",
+    tips:[
+      "把重要的人设成星标，其余通知关掉，减少不必要的亮屏。",
+      "提前告诉亲近的人“我晚上不太看手机”，把省电规则说清楚。"
+    ]
+  },
+  {
+    min:40,max:59,name:"慢充续航型",title:"你充得慢，但用得久。",
+    text:"你不是那种一下就热起来的人，但你的电量很耐用。和人相处时你不出风头，却一直在；联系不密，却很少真的断掉。\n你需要慢慢充电：一个人待着、睡一觉、走一段路，电量才回来。刚充满时你愿意多聊几句，用到后面就自动进入省电，从不硬撑。\n你的节奏其实很适合长期关系。只是偶尔要让人知道，你不是不在，而是在充电。说一句“我这几天慢一点”，别人就不会误读你的沉默。\n你充得慢，但用得久。你不靠一时热情维持关系，而是靠稳定的出现。别人可能很少收到你的秒回，却知道你一直在，这其实更难得。如果有人误会你在充电是在远离，就告诉他们“我只是需要一点时间”；把能量规则说清楚，误会会少很多。\n慢一点也没关系，重要的是你还在往前走。",
+    tips:[
+      "给自己固定的充电时段，比如晚饭后半小时不看消息。",
+      "状态回来时主动发一条消息，让对方知道你还在。"
+    ]
+  },
+  {
+    min:60,max:79,name:"稳定输出型",title:"你的电量，够应付大多数场合。",
+    text:"你的电量不算夸张，但很稳。工作、朋友、家人，你都能照顾到，偶尔累了也能自己缓回来。你不会一直在线，但也很少让人找不到。\n你比较懂得分配：重要的场合多给一点，无聊的局少给一点。别人觉得你可靠，是因为你的回复和环境大多在预期之内，不会忽冷忽热。\n需要注意的是，稳定容易让人默认你永远有电。偶尔说一句“今天我这边有点满”，并不会减分，反而更真实。\n你的电量够应付大多数场合，所以别人容易默认你永远有电。偶尔说一句“今天我这边有点满”，并不会减分，反而让关系更真。稳定不是无限供应，是有节奏地给。把休息写进日程，别等自动关机才想起充电；会充电的人，才用得长久。\n给自己一点耐心，答案会慢慢清楚。",
+    tips:[
+      "每周留一个不对外的时间段，提前写进日历，不临时被占用。",
+      "电量掉到一半时就先收工，别等到自动关机。"
+    ]
+  },
+  {
+    min:80,max:100,name:"满格共享型",title:"你一边充电，一边给别人供电。",
+    text:"你像一块永远满格还带着充电宝的手机。消息回得快，场子暖得起来，谁有事你都能接住。别人和你相处很轻松，因为你不让人落到已读不回的焦虑里。\n你的电量来源很广：聊天、见面、帮人、被需要，都能让你更亮。你享受连接，也擅长维持连接，这是很稀有的能力。\n但共享太多会忘了自己也在耗电。你不需要每一条都秒回，也不需要每个局都到场。偶尔关机十分钟，世界不会失联，你反而会更亮。\n你一边充电一边给别人供电，很慷慨，也容易忘了自己也会耗电。你不需要每条都秒回，也不需要每个局都到。偶尔关机十分钟，世界不会失联。真正喜欢你的人，不会因为你有十分钟没回就离开；把那十分钟留给自己，你会更亮。",
+    tips:[
+      "每天设一段“飞行时间”，在这段时间里不回复任何消息。",
+      "别人问你意见之前，先问自己“我现在有余力吗”。"
+    ]
+  }
+];
+
+/* 五个维度的固定顺序，雷达图与计分都按这个顺序来 */
+const dimensionOrder = ["待机耗电","充电方式","低电反应","满电表现","省电策略"];
+
+/* =========================================================
+   逻辑区：下面是运行逻辑，一般不需要改动
+   ========================================================= */
+(function(){
+  const $ = function(s){return document.querySelector(s)};
+  const screens = ['intro','quiz','loading','result'];
+  let current = 0;
+  let answers = new Array(questions.length).fill(-1); // 存选项下标，-1 表示未答
+  let lastState = null;
+
+  function show(name){
+    screens.forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.classList.toggle('active', id===name);
+    });
+    window.scrollTo(0,0);
+  }
+
+  function renderQuiz(){
+    var q = questions[current];
+    $('#qIndex').textContent = '第 ' + (current+1) + ' / ' + questions.length + ' 题';
+    $('#qDim').textContent = q.dimension;
+    $('#progressFill').style.width = (((current+1)/questions.length)*100) + '%';
+    $('#stem').textContent = q.stem;
+    var box = $('#options');
+    box.innerHTML = '';
+    var keys = ['A','B','C','D'];
+    q.options.forEach(function(opt,i){
+      var b = document.createElement('button');
+      b.className = 'option' + (answers[current]===i ? ' selected' : '');
+      b.setAttribute('type','button');
+      var k = document.createElement('span');
+      k.className = 'opt-key';
+      k.textContent = keys[i] || String(i+1);
+      var t = document.createElement('span');
+      t.className = 'opt-text';
+      t.textContent = opt.text;
+      b.appendChild(k); b.appendChild(t);
+      b.addEventListener('click',function(){ choose(i); });
+      box.appendChild(b);
+    });
+    $('#backBtn').style.visibility = current===0 ? 'hidden' : 'visible';
+  }
+
+  function choose(idx){
+    if(idx<0 || idx>=questions[current].options.length || current<0 || current>=questions.length) return;
+    answers[current] = idx;
+    if(current < questions.length-1){
+      current++;
+      renderQuiz();
+    }else{
+      show('loading');
+      window.setTimeout(showResult,1000);
+    }
+  }
+
+  function calc(){
+    var dimScores = {};
+    dimensionOrder.forEach(function(dim){
+      var idxs = [];
+      questions.forEach(function(q,i){ if(q.dimension===dim) idxs.push(i); });
+      var raw = 0;
+      idxs.forEach(function(i){
+        var a = answers[i];
+        raw += (a>=0 ? questions[i].options[a].score : 0);
+      });
+      dimScores[dim] = Math.round(raw/(idxs.length*3)*100);
+    });
+    var total = Math.round(dimensionOrder.reduce(function(s,d){return s+dimScores[d];},0)/dimensionOrder.length);
+    var level = resultLevels.filter(function(l){return total>=l.min && total<=l.max;})[0] || resultLevels[resultLevels.length-1];
+    return {total:total,dimScores:dimScores,level:level};
+  }
+
+  function showResult(){
+    // 未完成不允许进入结果页
+    if(answers.some(function(a){return a<0;})) { current=0; renderQuiz(); show('quiz'); return; }
+    var state = calc();
+    lastState = state;
+    $('#scoreNum').textContent = state.total;
+    $('#tierName').textContent = state.level.name;
+    $('#tierTitle').textContent = state.level.title;
+    $('#interpretation').textContent = state.level.text;
+    $('#tips').innerHTML = state.level.tips.map(function(t,i){
+      return '<div class="tip"><span class="idx">' + (i+1) + '</span><span></span></div>';
+    }).join('');
+    Array.prototype.forEach.call($('#tips').querySelectorAll('.tip'),function(el,i){
+      el.querySelector('span:last-child').textContent = state.level.tips[i];
+    });
+    drawRadar($('#radar'),state.dimScores);
+    show('result');
+  }
+
+  /* 雷达图：原生 canvas 绘制，无外部依赖 */
+  function paintRadar(ctx,cx,cy,r,scores,fs){
+    fs = fs || 1;
+    var n = dimensionOrder.length;
+    var angles = dimensionOrder.map(function(_,i){return -Math.PI/2 + i*2*Math.PI/n;});
+    ctx.save();
+    ctx.lineWidth = 1;
+    for(var ring=1;ring<=4;ring++){
+      ctx.beginPath();
+      angles.forEach(function(a,i){
+        var x=cx+Math.cos(a)*r*ring/4, y=cy+Math.sin(a)*r*ring/4;
+        if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = ring===4 ? '#E2D6CF' : '#EEE6E1';
+      ctx.stroke();
+    }
+    angles.forEach(function(a){
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+      ctx.strokeStyle='#E9DFD9'; ctx.stroke();
+    });
+    ctx.beginPath();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+    });
+    ctx.closePath();
+    ctx.fillStyle='rgba(185,120,107,.22)'; ctx.fill();
+    ctx.strokeStyle='#B9786B'; ctx.lineWidth=2; ctx.stroke();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      ctx.beginPath(); ctx.arc(x,y,3.5*fs,0,Math.PI*2);
+      ctx.fillStyle='#9C5F54'; ctx.fill();
+    });
+    ctx.textBaseline='middle';
+    var lo = 18*fs;
+    angles.forEach(function(a,i){
+      var name = dimensionOrder[i];
+      var lx = cx+Math.cos(a)*(r+lo), ly = cy+Math.sin(a)*(r+lo);
+      var y = ly;
+      if(i===0) y = cy-(r+lo+10*fs);
+      if(i===2 || i===3) y = ly + 5*fs;
+      ctx.textAlign = i===0 ? 'center' : (Math.cos(a)>0 ? 'left' : 'right');
+      ctx.font = '600 ' + (13*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#7C726C';
+      ctx.fillText(name,lx,y);
+      ctx.font = (11*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#B9786B';
+      ctx.fillText(scores[name] + '',lx,y+16*fs);
+    });
+    ctx.restore();
+  }
+
+  function drawRadar(canvas,scores){
+    var w = canvas.clientWidth || 320, h = 260;
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w*dpr);
+    canvas.height = Math.round(h*dpr);
+    canvas.style.height = h + 'px';
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    paintRadar(ctx,w/2,h/2+6,Math.min(w,h)*0.29,scores,1);
+  }
+
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function wrapText(ctx,text,maxWidth,maxLines){
+    var out=[], line='';
+    for(var i=0;i<text.length;i++){
+      var ch=text.charAt(i);
+      if(ch==='\n'){ if(line){out.push(line);line='';} if(out.length>=maxLines-1) break; continue; }
+      if(ctx.measureText(line+ch).width>maxWidth && line){
+        out.push(line); line=ch;
+        if(out.length>=maxLines-1) break;
+      }else{ line += ch; }
+    }
+    if(line && out.length<maxLines) out.push(line);
+    return out;
+  }
+
+  function makeShareImage(state){
+    var c = document.createElement('canvas');
+    c.width=640; c.height=1000;
+    var ctx=c.getContext('2d');
+    var g=ctx.createLinearGradient(0,0,640,1000);
+    g.addColorStop(0,'#F7F4F1'); g.addColorStop(1,'#EFEAE6');
+    ctx.fillStyle=g; ctx.fillRect(0,0,640,1000);
+    ctx.save();
+    ctx.shadowColor='rgba(90,70,60,.14)'; ctx.shadowBlur=34; ctx.shadowOffsetY=12;
+    ctx.fillStyle='#FFFDFB'; roundRect(ctx,30,30,580,940,32); ctx.fill();
+    ctx.restore();
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillStyle='#A79D97'; ctx.font='500 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("手机电量人格测评",320,86);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("社交电量",320,144);
+    var num=String(state.total);
+    ctx.font='700 96px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign='right'; ctx.fillStyle='#3A3431'; ctx.fillText(num,320+12,246);
+    ctx.textAlign='left'; ctx.font='400 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillStyle='#7C726C'; ctx.fillText('/100',320+20,240);
+    ctx.textAlign='center';
+    ctx.fillStyle='#EFD9D2'; roundRect(ctx,232,296,176,44,22); ctx.fill();
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.name,320,326);
+    ctx.fillStyle='#3A3431'; ctx.font='600 24px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.title,320,376);
+    paintRadar(ctx,320,590,128,state.dimScores,1.6);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 20px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('想对你说',320,790);
+    ctx.fillStyle='#3A3431'; ctx.font='400 21px -apple-system,"PingFang SC",sans-serif';
+    var lines = wrapText(ctx,state.level.text.replace(/\n/g,' '),490,4);
+    lines.forEach(function(line,i){ ctx.fillText(line,320,830+i*36); });
+    ctx.fillStyle='#A79D97'; ctx.font='400 17px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('结果仅用于自我觉察 · 不构成诊断',320,965);
+    return c.toDataURL('image/png');
+  }
+
+  function restart(){
+    answers = new Array(questions.length).fill(-1);
+    current = 0;
+    lastState = null;
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    renderQuiz();
+    show('quiz');
+  }
+
+  /* 事件绑定 */
+  $('#startBtn').addEventListener('click',function(){
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    current=0; renderQuiz(); show('quiz');
+  });
+  $('#backBtn').addEventListener('click',function(){
+    if(current>0){ current--; renderQuiz(); }
+  });
+  $('#againBtn').addEventListener('click',restart);
+  $('#saveBtn').addEventListener('click',function(){
+    if(!lastState) return;
+    try{
+      $('#shareImg').src = makeShareImage(lastState);
+      $('#overlay').classList.add('show');
+    }catch(e){
+      window.alert('生成图片失败，请用截图保存这张结果卡片。');
+    }
+  });
+  $('#overlayClose').addEventListener('click',function(){ $('#overlay').classList.remove('show'); });
+  $('#overlay').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('show'); });
+
+  /* 容错：中途刷新回到第一题；未完成无法跳结果页 */
+  var started = false;
+  try{ started = sessionStorage.getItem('emo_started')==='1'; }catch(e){}
+  if(started){ current=0; renderQuiz(); show('quiz'); }
+  else { show('intro'); }
+})();
+</script>
+</body>
+</html>

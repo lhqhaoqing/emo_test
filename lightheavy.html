@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="format-detection" content="telephone=no">
+<title>淡人 / 浓人指数测评</title>
+<style>
+/* ===== 配色与设计变量：想换风格只改这里 ===== */
+:root{
+  --bg-top:#F7F4F1;
+  --bg-bottom:#EFEAE6;
+  --card:#FFFDFB;
+  --ink:#3A3431;
+  --ink-soft:#7C726C;
+  --ink-faint:#A79D97;
+  --accent:#B9786B;
+  --accent-deep:#9C5F54;
+  --accent-soft:#EFD9D2;
+  --line:#EADFD9;
+  --line-soft:#F1E9E4;
+  --shadow:0 10px 34px rgba(90,70,60,.09);
+  --radius:22px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow-x:hidden;width:100%}
+body{
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  background:linear-gradient(165deg,var(--bg-top) 0%,var(--bg-bottom) 100%);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:0}
+canvas,img{max-width:100%;display:block}
+.app{
+  position:relative;
+  max-width:480px;
+  min-height:100vh;
+  min-height:-webkit-fill-available;
+  margin:0 auto;
+  padding:calc(20px + var(--safe-top)) 18px calc(28px + var(--safe-bottom));
+}
+.screen{display:none;animation:fade .32s ease both}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 封面 */
+.cover{min-height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center;padding:10px 4px}
+.cover-mark{font-size:14px;letter-spacing:2px;color:var(--accent-deep);margin-bottom:18px}
+.cover-orb{
+  width:118px;height:118px;border-radius:50%;margin:0 0 30px 4px;
+  background:radial-gradient(circle at 32% 28%,#FFF9F6 0%,#EBC9BF 46%,#C79386 100%);
+  box-shadow:0 18px 40px rgba(160,110,95,.2),inset 0 0 0 1px rgba(255,255,255,.6);
+}
+.cover h1{font-size:38px;line-height:1.28;margin:0 0 18px;letter-spacing:1px;font-weight:700}
+.cover p.sub{font-size:16px;color:var(--ink-soft);margin:0 0 8px;line-height:1.8}
+.cover p.sub b{color:var(--ink);font-weight:600}
+.cover-note{font-size:13px;color:var(--ink-faint);margin-top:22px;line-height:1.7}
+
+/* 主按钮 */
+.btn-primary{
+  width:100%;min-height:56px;margin-top:34px;border-radius:16px;
+  background:linear-gradient(135deg,var(--accent) 0%,var(--accent-deep) 100%);
+  color:#fff;font-size:17px;font-weight:600;letter-spacing:1px;
+  box-shadow:0 10px 22px rgba(156,95,84,.22);
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+.btn-primary:active{transform:scale(.985);box-shadow:0 6px 14px rgba(156,95,84,.18)}
+
+/* 答题页 */
+.quiz-top{padding:2px 2px 0}
+.progress-track{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent-soft),var(--accent));transition:width .3s ease}
+.q-meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:16px;color:var(--ink-soft)}
+.q-meta .dim{font-size:14px;color:var(--ink-faint);letter-spacing:.5px}
+.q-card{
+  margin-top:16px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:26px 20px 22px;
+}
+.stem{font-size:21px;line-height:1.62;font-weight:600;margin:0 0 22px;letter-spacing:.3px}
+.options{display:flex;flex-direction:column;gap:12px}
+.option{
+  width:100%;min-height:60px;display:flex;align-items:center;gap:13px;text-align:left;
+  padding:13px 15px;border:1.5px solid var(--line);border-radius:16px;background:#fff;
+  font-size:16px;line-height:1.55;color:var(--ink);
+  transition:border-color .18s,background .18s,transform .18s;
+}
+.option:active{transform:scale(.985)}
+.option.selected{border-color:var(--accent);background:#FDF7F4}
+.opt-key{
+  flex:0 0 28px;height:28px;border-radius:50%;border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ink-faint);
+}
+.option.selected .opt-key{background:var(--accent);border-color:var(--accent);color:#fff}
+.opt-text{flex:1}
+.back-btn{
+  min-height:44px;margin-top:14px;padding:10px 14px;background:transparent;
+  color:var(--ink-soft);font-size:16px;display:flex;align-items:center;gap:6px;
+}
+.back-btn[style*="hidden"]{visibility:hidden}
+
+/* 计算中 */
+.loading{min-height:calc(100vh - 60px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.spinner{width:52px;height:52px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading h2{font-size:19px;margin:26px 0 8px;font-weight:600}
+.loading p{font-size:15px;color:var(--ink-faint);margin:0}
+
+/* 结果页 */
+.result-head{text-align:center;padding:8px 0 2px}
+.result-head .label{font-size:14px;letter-spacing:2px;color:var(--ink-faint)}
+.result-head .number{font-size:64px;line-height:1.1;font-weight:700;letter-spacing:-1px;margin:6px 0 0}
+.result-head .number small{font-size:18px;color:var(--ink-soft);font-weight:500;letter-spacing:0;margin-left:4px}
+.result-card{
+  margin-top:18px;background:var(--card);border:1px solid rgba(255,255,255,.9);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 16px 22px;
+}
+#radar{width:100%;height:260px}
+.tier-line{text-align:center;margin:6px 0 18px}
+.tier-badge{display:inline-block;padding:6px 18px;border-radius:99px;background:var(--accent-soft);color:var(--accent-deep);font-size:16px;font-weight:600}
+.tier-title{font-size:21px;font-weight:600;line-height:1.5;margin:14px 4px 0}
+.section-label{font-size:14px;letter-spacing:1.5px;color:var(--accent-deep);margin:22px 2px 10px;font-weight:600}
+.interpret{font-size:16px;line-height:1.9;color:var(--ink);white-space:pre-line;margin:0 2px}
+.tips{display:flex;flex-direction:column;gap:10px;margin:0 2px}
+.tip{display:flex;gap:12px;background:#FBF7F4;border:1px solid var(--line-soft);border-radius:15px;padding:14px 15px;font-size:16px;line-height:1.7}
+.tip .idx{flex:0 0 24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent-deep);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.save-area{margin-top:20px;display:flex;flex-direction:column;gap:10px}
+.btn-save{
+  width:100%;min-height:52px;border-radius:15px;border:1.5px solid var(--accent);
+  background:transparent;color:var(--accent-deep);font-size:17px;font-weight:600;
+}
+.btn-save:active,.btn-again:active{transform:scale(.985)}
+.btn-again{
+  width:100%;min-height:52px;border-radius:15px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;
+}
+.save-hint{font-size:14px;color:var(--ink-faint);text-align:center;line-height:1.7;margin-top:2px}
+.disclaimer{font-size:13px;color:var(--ink-faint);text-align:center;line-height:1.7;margin:18px 6px 0}
+
+/* 保存图片浮层 */
+.overlay{position:fixed;inset:0;z-index:99;background:rgba(45,34,29,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.show{display:flex}
+.overlay-inner{width:100%;max-width:360px;background:var(--card);border-radius:20px;padding:14px 14px 18px;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+.overlay-inner img{width:100%;border-radius:12px}
+.overlay-inner p{font-size:14px;color:var(--ink-soft);text-align:center;line-height:1.7;margin:12px 0 0}
+.overlay-close{width:100%;min-height:46px;margin-top:10px;border-radius:12px;background:var(--line-soft);color:var(--ink-soft);font-size:16px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 封面 -->
+  <section id="intro" class="screen">
+    <div class="cover">
+      <div class="cover-mark">身份觉察 · 24 题</div>
+      <div class="cover-orb" aria-hidden="true"></div>
+      淡人 / 浓人<br>指数测评
+      <p class="sub">你对世界的反应，<br>是<b>淡</b>还是<b>浓</b>。</p>
+      <p class="sub">24 道题 · 约 3 分钟 · 单手就能做完</p>
+      <button id="startBtn" class="btn-primary">开始测评 →</button>
+      <p class="cover-note">结果仅用于自我觉察，不构成任何诊断或治疗建议。</p>
+    </div>
+  </section>
+
+  <!-- 答题 -->
+  <section id="quiz" class="screen">
+    <div class="quiz-top">
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="q-meta"><span id="qIndex">第 1 / 24 题</span><span id="qDim" class="dim"></span></div>
+    </div>
+    <div class="q-card">
+      <h2 id="stem" class="stem"></h2>
+      <div id="options" class="options"></div>
+    </div>
+    <button id="backBtn" class="back-btn">← 上一题，改一下</button>
+  </section>
+
+  <!-- 计算中 -->
+  <section id="loading" class="screen">
+    <div class="loading">
+      <div class="spinner"></div>
+      <h2>正在为你计算…</h2>
+      <p>把那些没说出口的话，先安放好</p>
+    </div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="result" class="screen">
+    <div class="result-head">
+      <div class="label">YOUR RESULT</div>
+      <div class="number"><span id="scoreNum">0</span><small>/ 100</small></div>
+      <div style="font-size:15px;color:var(--ink-soft);margin-top:2px">浓人指数</div>
+    </div>
+    <div class="result-card">
+      <canvas id="radar" aria-label="五维雷达图"></canvas>
+      <div class="tier-line">
+        <span id="tierName" class="tier-badge"></span>
+        <div id="tierTitle" class="tier-title"></div>
+      </div>
+      <div class="section-label">想对你说的话</div>
+      <p id="interpretation" class="interpret"></p>
+      <div class="section-label">可以试一试</div>
+      <div id="tips" class="tips"></div>
+    </div>
+    <div class="save-area">
+      <button id="saveBtn" class="btn-save">保存图片</button>
+      <div class="save-hint">点击生成卡片后，长按图片保存到相册</div>
+      <button id="againBtn" class="btn-again">再来一次</button>
+    </div>
+    <p class="disclaimer">测评仅供自我觉察与分享，不代表医学或心理诊断。</p>
+  </section>
+
+</div>
+
+<!-- 保存图片浮层 -->
+<div id="overlay" class="overlay">
+  <div class="overlay-inner">
+    <img id="shareImg" alt="测评结果卡片">
+    <p>iOS 长按图片保存 · 安卓可长按或点右上角分享</p>
+    <button id="overlayClose" class="overlay-close">关闭</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   数据区：改题目、改身份档位、改权重，只需要动这一段
+   ========================================================= */
+
+/* 24 道题；每题 option 的 score 为 0~3，分数越高越接近该测评主题。 */
+const questions = [
+  {dimension:"情绪显色",stem:"遇到一件开心的事，你的反应是。",options:[
+    {text:"笑出来，还想跟所有人说",score:3},
+    {text:"明显开心，会分享",score:2},
+    {text:"心里高兴，表面很平",score:1},
+    {text:"没什么表情",score:0}
+  ]},
+  {dimension:"情绪显色",stem:"难过的时候你通常。",options:[
+    {text:"哭出来，或者找人讲",score:3},
+    {text:"闷一会儿，会写下来",score:2},
+    {text:"自己消化，看不出来",score:1},
+    {text:"几乎没感觉",score:0}
+  ]},
+  {dimension:"情绪显色",stem:"被夸奖时，你心里第一反应是。",options:[
+    {text:"当场笑开，还会复述给朋友",score:3},
+    {text:"有点开心",score:2},
+    {text:"说声谢谢就过了",score:1},
+    {text:"没波动",score:0}
+  ]},
+  {dimension:"情绪显色",stem:"看到感人的视频，你通常。",options:[
+    {text:"眼泪直接下来",score:3},
+    {text:"眼眶热一下",score:2},
+    {text:"心里动一下",score:1},
+    {text:"没什么感觉",score:0}
+  ]},
+  {dimension:"情绪显色",stem:"天气特别好的时候，你会。",options:[
+    {text:"想立刻出门拍照分享",score:3},
+    {text:"想出去走走",score:2},
+    {text:"看一眼就继续做事",score:1},
+    {text:"不太关心",score:0}
+  ]},
+  {dimension:"表达浓度",stem:"说话时你更像。",options:[
+    {text:"语气丰富，手势也多",score:3},
+    {text:"有起伏但不夸张",score:2},
+    {text:"平铺直叙",score:1},
+    {text:"能不说就不说",score:0}
+  ]},
+  {dimension:"表达浓度",stem:"发消息时你常用。",options:[
+    {text:"一串感叹号和表情",score:3},
+    {text:"偶尔加个表情",score:2},
+    {text:"句号结尾",score:1},
+    {text:"只回一个“嗯”",score:0}
+  ]},
+  {dimension:"表达浓度",stem:"讲一件事你会。",options:[
+    {text:"细节满满，讲五分钟",score:3},
+    {text:"讲重点，两三句",score:2},
+    {text:"一句带过",score:1},
+    {text:"懒得讲",score:0}
+  ]},
+  {dimension:"表达浓度",stem:"朋友圈文案你倾向。",options:[
+    {text:"写很长，带着情绪",score:3},
+    {text:"写几句",score:2},
+    {text:"只发图",score:1},
+    {text:"很少发",score:0}
+  ]},
+  {dimension:"表达浓度",stem:"别人问“最近如何”，你回答。",options:[
+    {text:"讲一大段近况",score:3},
+    {text:"说两三件事",score:2},
+    {text:"“还行”",score:1},
+    {text:"“老样子”",score:0}
+  ]},
+  {dimension:"社交盐度",stem:"一群人聊天你通常。",options:[
+    {text:"声音最大，接话最快",score:3},
+    {text:"聊得挺投入",score:2},
+    {text:"听多说少",score:1},
+    {text:"只想躲角落",score:0}
+  ]},
+  {dimension:"社交盐度",stem:"认识新朋友时，你会。",options:[
+    {text:"十分钟就把人生聊完",score:3},
+    {text:"聊一阵，有来有回",score:2},
+    {text:"礼貌寒暄",score:1},
+    {text:"能不聊就不聊",score:0}
+  ]},
+  {dimension:"社交盐度",stem:"聚会散场后你通常。",options:[
+    {text:"还想再续一场",score:3},
+    {text:"有点不舍",score:2},
+    {text:"正好回家",score:1},
+    {text:"早就想走了",score:0}
+  ]},
+  {dimension:"社交盐度",stem:"群消息你通常。",options:[
+    {text:"场场不落，还主动带节奏",score:3},
+    {text:"有趣就聊几句",score:2},
+    {text:"偶尔看一眼",score:1},
+    {text:"直接免打扰",score:0}
+  ]},
+  {dimension:"社交盐度",stem:"对别人的事你更常。",options:[
+    {text:"特别上心，跟着着急",score:3},
+    {text:"关心一下",score:2},
+    {text:"听听就好",score:1},
+    {text:"不太卷入",score:0}
+  ]},
+  {dimension:"投入强度",stem:"喜欢一件事你会。",options:[
+    {text:"立刻买齐装备，研究到深夜",score:3},
+    {text:"花时间了解一下",score:2},
+    {text:"偶尔看看",score:1},
+    {text:"随便试试",score:0}
+  ]},
+  {dimension:"投入强度",stem:"追剧时你通常。",options:[
+    {text:"熬夜刷完，还写长评",score:3},
+    {text:"跟着更新",score:2},
+    {text:"看几集",score:1},
+    {text:"看不下去",score:0}
+  ]},
+  {dimension:"投入强度",stem:"工作中你更倾向。",options:[
+    {text:"把细节打磨到极致",score:3},
+    {text:"完成并复核",score:2},
+    {text:"达标就行",score:1},
+    {text:"够用就好",score:0}
+  ]},
+  {dimension:"投入强度",stem:"一段关系里你通常。",options:[
+    {text:"全情投入，记得每个细节",score:3},
+    {text:"认真对待",score:2},
+    {text:"顺其自然",score:1},
+    {text:"保持距离",score:0}
+  ]},
+  {dimension:"投入强度",stem:"决定做一件事后，你。",options:[
+    {text:"立刻行动，停不下来",score:3},
+    {text:"很快开始",score:2},
+    {text:"想想再说",score:1},
+    {text:"拖着不动",score:0}
+  ]},
+  {dimension:"反应速度",stem:"别人一句话让你不舒服，你。",options:[
+    {text:"当场就回过去",score:3},
+    {text:"想一下再说",score:2},
+    {text:"回家才想到怎么回",score:1},
+    {text:"算了算了",score:0}
+  ]},
+  {dimension:"反应速度",stem:"突发状况出现时，你。",options:[
+    {text:"马上进入状态",score:3},
+    {text:"愣一下就动起来",score:2},
+    {text:"需要缓一缓",score:1},
+    {text:"脑子一片空白",score:0}
+  ]},
+  {dimension:"反应速度",stem:"听到好消息，你。",options:[
+    {text:"立刻跳起来分享",score:3},
+    {text:"马上笑出来",score:2},
+    {text:"心里开心",score:1},
+    {text:"没什么反应",score:0}
+  ]},
+  {dimension:"反应速度",stem:"兴奋的时候你的身体。",options:[
+    {text:"手舞足蹈，语速变快",score:3},
+    {text:"话变多",score:2},
+    {text:"只是心里激动",score:1},
+    {text:"外表完全没变化",score:0}
+  ]}
+];
+
+/* 四个档位：min / max 为浓人指数闭区间；text 为分档解读；tips 为两条具体建议。 */
+const resultLevels = [
+  {
+    min:0,max:39,name:"淡人·静水型",title:"你对世界的反应很轻，但很稳。",
+    text:"你不太会把情绪挂在脸上，也不急着让所有人知道你在想什么。别人热闹的时候你在旁边看着，心里有自己的温度，只是不外放。\n你的“淡”不是没有感觉，而是感觉先留在自己这里。你更愿意等情绪落定，再决定要不要说。这让你少了很多冲动后的后悔，也让身边的人觉得和你相处很舒服。\n偶尔有人会误读你，以为你不够在意。其实你只是把在意放在了行动里，而不是表情里。需要的话，说一句“我很高兴”，不会让你变浓，只会让别人更懂你。\n你的淡也有分量。别人热闹过后可能一片空，你却还留着一点安静的底色。不必羡慕那些一秒就亮起来的人，你的温度是慢火，煮得久。偶尔把心里的喜欢说出来，不会让你变得张扬，只会让别人有机会走近你。",
+    tips:[
+      "每天挑一个瞬间，把心里的感受说出口，哪怕只有一句“我挺开心的”。",
+      "不必逼自己变热闹，但可以主动给在意的人发一条消息。"
+    ]
+  },
+  {
+    min:40,max:59,name:"偏淡型",title:"你不是没有情绪，只是不急着表达。",
+    text:"你大多数时候是淡的，但熟悉你的人知道，你也有很浓的一面，只是不轻易拿出来。你习惯先看一看、等一等，确认安全了再投入。\n这样让你少受了很多不必要的伤，也让你在人群里显得很稳。只是有时候，你那份迟来的热情会被别人错过——对方还没等到你开口，就已经走了。\n你可以试着把反应提前一点点。不用一下子变成浓人，只要在有感觉的时候多说半句，别人就有机会接住你。\n你的淡像一层薄雾，靠近了才知道里面有东西。别因为别人没走近就以为自己没被看见，你可以先递出半步，剩下的交给对方。浓不是热闹的同义词，真诚也不一定要大声；只是在意的人面前，试着别把“还行”当万能回答，多说一句真实的感受，关系会更有回声。",
+    tips:[
+      "收到喜欢的消息时，先回一句“我看到啦，挺开心”，别等到想好再说。",
+      "对在意的人，主动分享一件小事，让浓度慢慢被看见。"
+    ]
+  },
+  {
+    min:60,max:79,name:"偏浓型",title:"你一旦投入，就会把颜色调满。",
+    text:"你的情绪很鲜亮，开心和难过都来得明确。你说话有画面感，做事也容易上头；喜欢一件事就研究很深，喜欢一个人就记很多细节。\n你的浓度让生活很有滋味，也让身边的人很容易被你带动。你不太藏着，情绪来了就让它过去，这反而让你恢复得比想象中快。\n要留意的是太满的时候。浓的人容易被自己的热情感到累，也容易把别人的反应放大。偶尔给自己降一格，不是变淡，是让颜色更耐看。\n你的颜色很鲜亮，也容易被一句话染深。下次情绪上来时，先问自己“这件事明天还这么想吗”，如果答案是不，就先放一放。不是变淡，是让浓烈留到值得的事上。你给出去的热情很珍贵，记得也留一点给自己，别让所有人习惯你的满格。",
+    tips:[
+      "上头之前给自己十分钟，问一句“这件事明天我还这么想吗”。",
+      "把想说的话分两次说，第一次讲感受，第二次再讲细节。"
+    ]
+  },
+  {
+    min:80,max:100,name:"浓人·满级显色型",title:"你活得很用力，也很有感染力。",
+    text:"你对世界的反应是满格的。开心会笑出声，难过会哭出来，喜欢就全情投入，讨厌也藏不住。你像把生活的颜色开到最高，身边的人很难不被你带动。\n你的真诚很有力量，别人和你相处，很少需要猜。你愿意把情绪说出来，也愿意为在意的人花时间，这份浓烈是很多人羡慕不来的。\n但满格也有代价：你会比别人更累，也更容易被一句话点亮或击落。你可以继续浓，只是别忘了给自己留一点白，让眼睛和心都有地方歇一歇。\n你像把生活调到最高亮度，看什么都清楚，也容易被光照得晃眼。可以试着在一天里留一段低饱和时间：不分享、不表达、不加料。空白不是变冷淡，是让颜色更耐看。喜欢你的人爱的正是这份真，别为了省电把自己调成别人更好懂的样子。",
+    tips:[
+      "每天留一段“低饱和时间”，不分享、不表达，只安静待着。",
+      "情绪最强时先不回复，等半小时再决定要不要发出去。"
+    ]
+  }
+];
+
+/* 五个维度的固定顺序，雷达图与计分都按这个顺序来 */
+const dimensionOrder = ["情绪显色","表达浓度","社交盐度","投入强度","反应速度"];
+
+/* =========================================================
+   逻辑区：下面是运行逻辑，一般不需要改动
+   ========================================================= */
+(function(){
+  const $ = function(s){return document.querySelector(s)};
+  const screens = ['intro','quiz','loading','result'];
+  let current = 0;
+  let answers = new Array(questions.length).fill(-1); // 存选项下标，-1 表示未答
+  let lastState = null;
+
+  function show(name){
+    screens.forEach(function(id){
+      var el=document.getElementById(id);
+      if(el) el.classList.toggle('active', id===name);
+    });
+    window.scrollTo(0,0);
+  }
+
+  function renderQuiz(){
+    var q = questions[current];
+    $('#qIndex').textContent = '第 ' + (current+1) + ' / ' + questions.length + ' 题';
+    $('#qDim').textContent = q.dimension;
+    $('#progressFill').style.width = (((current+1)/questions.length)*100) + '%';
+    $('#stem').textContent = q.stem;
+    var box = $('#options');
+    box.innerHTML = '';
+    var keys = ['A','B','C','D'];
+    q.options.forEach(function(opt,i){
+      var b = document.createElement('button');
+      b.className = 'option' + (answers[current]===i ? ' selected' : '');
+      b.setAttribute('type','button');
+      var k = document.createElement('span');
+      k.className = 'opt-key';
+      k.textContent = keys[i] || String(i+1);
+      var t = document.createElement('span');
+      t.className = 'opt-text';
+      t.textContent = opt.text;
+      b.appendChild(k); b.appendChild(t);
+      b.addEventListener('click',function(){ choose(i); });
+      box.appendChild(b);
+    });
+    $('#backBtn').style.visibility = current===0 ? 'hidden' : 'visible';
+  }
+
+  function choose(idx){
+    if(idx<0 || idx>=questions[current].options.length || current<0 || current>=questions.length) return;
+    answers[current] = idx;
+    if(current < questions.length-1){
+      current++;
+      renderQuiz();
+    }else{
+      show('loading');
+      window.setTimeout(showResult,1000);
+    }
+  }
+
+  function calc(){
+    var dimScores = {};
+    dimensionOrder.forEach(function(dim){
+      var idxs = [];
+      questions.forEach(function(q,i){ if(q.dimension===dim) idxs.push(i); });
+      var raw = 0;
+      idxs.forEach(function(i){
+        var a = answers[i];
+        raw += (a>=0 ? questions[i].options[a].score : 0);
+      });
+      dimScores[dim] = Math.round(raw/(idxs.length*3)*100);
+    });
+    var total = Math.round(dimensionOrder.reduce(function(s,d){return s+dimScores[d];},0)/dimensionOrder.length);
+    var level = resultLevels.filter(function(l){return total>=l.min && total<=l.max;})[0] || resultLevels[resultLevels.length-1];
+    return {total:total,dimScores:dimScores,level:level};
+  }
+
+  function showResult(){
+    // 未完成不允许进入结果页
+    if(answers.some(function(a){return a<0;})) { current=0; renderQuiz(); show('quiz'); return; }
+    var state = calc();
+    lastState = state;
+    $('#scoreNum').textContent = state.total;
+    $('#tierName').textContent = state.level.name;
+    $('#tierTitle').textContent = state.level.title;
+    $('#interpretation').textContent = state.level.text;
+    $('#tips').innerHTML = state.level.tips.map(function(t,i){
+      return '<div class="tip"><span class="idx">' + (i+1) + '</span><span></span></div>';
+    }).join('');
+    Array.prototype.forEach.call($('#tips').querySelectorAll('.tip'),function(el,i){
+      el.querySelector('span:last-child').textContent = state.level.tips[i];
+    });
+    drawRadar($('#radar'),state.dimScores);
+    show('result');
+  }
+
+  /* 雷达图：原生 canvas 绘制，无外部依赖 */
+  function paintRadar(ctx,cx,cy,r,scores,fs){
+    fs = fs || 1;
+    var n = dimensionOrder.length;
+    var angles = dimensionOrder.map(function(_,i){return -Math.PI/2 + i*2*Math.PI/n;});
+    ctx.save();
+    ctx.lineWidth = 1;
+    for(var ring=1;ring<=4;ring++){
+      ctx.beginPath();
+      angles.forEach(function(a,i){
+        var x=cx+Math.cos(a)*r*ring/4, y=cy+Math.sin(a)*r*ring/4;
+        if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = ring===4 ? '#E2D6CF' : '#EEE6E1';
+      ctx.stroke();
+    }
+    angles.forEach(function(a){
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+      ctx.strokeStyle='#E9DFD9'; ctx.stroke();
+    });
+    ctx.beginPath();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+    });
+    ctx.closePath();
+    ctx.fillStyle='rgba(185,120,107,.22)'; ctx.fill();
+    ctx.strokeStyle='#B9786B'; ctx.lineWidth=2; ctx.stroke();
+    angles.forEach(function(a,i){
+      var v = scores[dimensionOrder[i]]/100;
+      var x=cx+Math.cos(a)*r*v, y=cy+Math.sin(a)*r*v;
+      ctx.beginPath(); ctx.arc(x,y,3.5*fs,0,Math.PI*2);
+      ctx.fillStyle='#9C5F54'; ctx.fill();
+    });
+    ctx.textBaseline='middle';
+    var lo = 18*fs;
+    angles.forEach(function(a,i){
+      var name = dimensionOrder[i];
+      var lx = cx+Math.cos(a)*(r+lo), ly = cy+Math.sin(a)*(r+lo);
+      var y = ly;
+      if(i===0) y = cy-(r+lo+10*fs);
+      if(i===2 || i===3) y = ly + 5*fs;
+      ctx.textAlign = i===0 ? 'center' : (Math.cos(a)>0 ? 'left' : 'right');
+      ctx.font = '600 ' + (13*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#7C726C';
+      ctx.fillText(name,lx,y);
+      ctx.font = (11*fs) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillStyle = '#B9786B';
+      ctx.fillText(scores[name] + '',lx,y+16*fs);
+    });
+    ctx.restore();
+  }
+
+  function drawRadar(canvas,scores){
+    var w = canvas.clientWidth || 320, h = 260;
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w*dpr);
+    canvas.height = Math.round(h*dpr);
+    canvas.style.height = h + 'px';
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    paintRadar(ctx,w/2,h/2+6,Math.min(w,h)*0.29,scores,1);
+  }
+
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function wrapText(ctx,text,maxWidth,maxLines){
+    var out=[], line='';
+    for(var i=0;i<text.length;i++){
+      var ch=text.charAt(i);
+      if(ch==='\n'){ if(line){out.push(line);line='';} if(out.length>=maxLines-1) break; continue; }
+      if(ctx.measureText(line+ch).width>maxWidth && line){
+        out.push(line); line=ch;
+        if(out.length>=maxLines-1) break;
+      }else{ line += ch; }
+    }
+    if(line && out.length<maxLines) out.push(line);
+    return out;
+  }
+
+  function makeShareImage(state){
+    var c = document.createElement('canvas');
+    c.width=640; c.height=1000;
+    var ctx=c.getContext('2d');
+    var g=ctx.createLinearGradient(0,0,640,1000);
+    g.addColorStop(0,'#F7F4F1'); g.addColorStop(1,'#EFEAE6');
+    ctx.fillStyle=g; ctx.fillRect(0,0,640,1000);
+    ctx.save();
+    ctx.shadowColor='rgba(90,70,60,.14)'; ctx.shadowBlur=34; ctx.shadowOffsetY=12;
+    ctx.fillStyle='#FFFDFB'; roundRect(ctx,30,30,580,940,32); ctx.fill();
+    ctx.restore();
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillStyle='#A79D97'; ctx.font='500 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("淡人 / 浓人指数测评",320,86);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText("浓人指数",320,144);
+    var num=String(state.total);
+    ctx.font='700 96px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign='right'; ctx.fillStyle='#3A3431'; ctx.fillText(num,320+12,246);
+    ctx.textAlign='left'; ctx.font='400 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillStyle='#7C726C'; ctx.fillText('/100',320+20,240);
+    ctx.textAlign='center';
+    ctx.fillStyle='#EFD9D2'; roundRect(ctx,232,296,176,44,22); ctx.fill();
+    ctx.fillStyle='#9C5F54'; ctx.font='600 22px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.name,320,326);
+    ctx.fillStyle='#3A3431'; ctx.font='600 24px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(state.level.title,320,376);
+    paintRadar(ctx,320,590,128,state.dimScores,1.6);
+    ctx.fillStyle='#9C5F54'; ctx.font='600 20px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('想对你说',320,790);
+    ctx.fillStyle='#3A3431'; ctx.font='400 21px -apple-system,"PingFang SC",sans-serif';
+    var lines = wrapText(ctx,state.level.text.replace(/\n/g,' '),490,4);
+    lines.forEach(function(line,i){ ctx.fillText(line,320,830+i*36); });
+    ctx.fillStyle='#A79D97'; ctx.font='400 17px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText('结果仅用于自我觉察 · 不构成诊断',320,965);
+    return c.toDataURL('image/png');
+  }
+
+  function restart(){
+    answers = new Array(questions.length).fill(-1);
+    current = 0;
+    lastState = null;
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    renderQuiz();
+    show('quiz');
+  }
+
+  /* 事件绑定 */
+  $('#startBtn').addEventListener('click',function(){
+    try{ sessionStorage.setItem('emo_started','1'); }catch(e){}
+    current=0; renderQuiz(); show('quiz');
+  });
+  $('#backBtn').addEventListener('click',function(){
+    if(current>0){ current--; renderQuiz(); }
+  });
+  $('#againBtn').addEventListener('click',restart);
+  $('#saveBtn').addEventListener('click',function(){
+    if(!lastState) return;
+    try{
+      $('#shareImg').src = makeShareImage(lastState);
+      $('#overlay').classList.add('show');
+    }catch(e){
+      window.alert('生成图片失败，请用截图保存这张结果卡片。');
+    }
+  });
+  $('#overlayClose').addEventListener('click',function(){ $('#overlay').classList.remove('show'); });
+  $('#overlay').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('show'); });
+
+  /* 容错：中途刷新回到第一题；未完成无法跳结果页 */
+  var started = false;
+  try{ started = sessionStorage.getItem('emo_started')==='1'; }catch(e){}
+  if(started){ current=0; renderQuiz(); show('quiz'); }
+  else { show('intro'); }
+})();
+</script>
+</body>
+</html>
