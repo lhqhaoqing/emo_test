@@ -296,12 +296,12 @@ const WISHES=['2027，愿你被星光温柔偏爱','这颗星替你许了愿：�
 let state='intro',lvIdx=0,levelCfg=LEVELS[0],penned=0,goal=3,totalPenned=0,bestLoop=0;
 let diffIdx=1,heatWarned=false,speedMul=1,heatMul=1,maxLoops=3,loopsLeft=3,areaMul=1,spreadToastCd=0;
 let timeLeft=32,energy=100,colorLevel=0,bgNow=LV[0].bg.map(hexRGB),accent=hexRGB(LV[0].main);
-let stroke=null,closing=false,sheep=[],parts=[],rings=[],floats=[],loops=[],alerts=[],stars=[],dust=[],nebula=[],constellation=[],meteors=[],grid=[],slots=[],haloSprite=null;
+let stroke=null,closing=false,sheep=[],parts=[],rings=[],floats=[],loops=[],alerts=[],stars=[],dust=[],nebula=[],constellation=[],meteors=[],grid=[],slots=[],haloSprite=null,warmHalo=null;
 let meteorCd=2.5;
 let shake=0,bloom=0,flash=0,sweep=0,elapsed=0,beat=0,beatT=0,celebrateT=0,freezeT=0,wideOn=false;
 let tools={freeze:1,wide:1,refill:1},muted=false,ac=null,toastTimer=null,pointerDown=false;
 let wishStar=null,wishCooldown=0,tameUsed=false,resonUsed=false,streak4=0,stardustT=0,bonusFreeze=0;
-let meteorShowerT=0,meteorSpawnAcc=0,skyGlowT=0,wishCardTimer=null,eggTitleTimer=null;
+let meteorShowerT=0,meteorSpawnAcc=0,skyGlowT=0,wishCardTimer=null,eggTitleTimer=null,starRain=[];
 let lastTap={x:0,y:0,t:0},logoClicks=0,logoClickT=0,keyBuf='';
 let foundEggs=(()=>{try{const a=JSON.parse(localStorage.getItem('neonpen_eggs')||'[]');return Array.isArray(a)?a:[]}catch(e){return []}})();
 
@@ -409,24 +409,44 @@ function wishPos(){
   return{x:wishStar.bx+Math.sin(elapsed*.18+wishStar.p)*26,
          y:wishStar.by+Math.cos(elapsed*.15+wishStar.p)*18};
 }
-function spawnMeteor(shower=false){
-  if(meteors.length>140)return;
+function initStarRain(){
+  starRain=Array.from({length:Math.min(130,Math.round(W*H/8000))},()=>({
+    x:rand(0,W),y:rand(0,H),vx:rand(-24,-6),vy:rand(16,52),
+    r:rand(3,9),a:rand(.14,.42),p:rand(0,6.28),s:rand(.5,1.5),cool:Math.random()<.25
+  }));
+}
+// 统一自右上向左下，仅保留很小的角度散布
+function spawnMeteor(shower=false,ox=null,oy=null){
+  if(meteors.length>8)return null;
   if(shower){
-    const fromTop=Math.random()<.6;
-    const cols=[[255,214,120],hexRGB('#33F0FF'),[255,255,255],hexRGB('#FF9CD6')];
-    meteors.push({x:fromTop?rand(W*.02,W*1.2):rand(W*.82,W*1.25),
-      y:fromTop?rand(-90,H*.42):rand(-40,H*.65),
-      vx:-rand(280,680),vy:rand(220,560),life:0,max:rand(1.2,2.1),
-      shower:true,col:cols[Math.floor(Math.random()*cols.length)]});
-  } else meteors.push({x:rand(W*.2,W*.98),y:rand(-30,H*.16),vx:-rand(340,540),vy:rand(180,290),life:0,max:rand(.75,1.15)});
+    const big=Math.random()<.4,fromStar=ox!=null;
+    const ang=rand(Math.PI*.70,Math.PI*.78);
+    const spd=big?rand(190,270):rand(135,205);
+    const m={x:fromStar?ox:rand(W*.18,W*1.08),
+      y:fromStar?oy:rand(-H*.08,H*.18),
+      vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,
+      ax:rand(-8,8),ay:rand(6,22),
+      life:fromStar?-.02:0,max:big?rand(2.4,3.2):rand(1.9,2.8),
+      w:big?rand(1.8,2.4):rand(1.1,1.6),
+      cool:Math.random()<.25,tw:rand(0,6.28)};
+    meteors.push(m);return m;
+  }
+  const ang=rand(Math.PI*.71,Math.PI*.77),spd=rand(140,205);
+  meteors.push({x:rand(W*.25,W*1.0),y:rand(-H*.08,H*.12),
+    vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,ax:rand(-6,6),ay:rand(6,18),
+    life:0,max:rand(2,2.8),w:rand(1,1.4),cool:false,tw:rand(0,6.28)});
+  return null;
 }
 function triggerWish(){
   if(state!=='playing'||wishCooldown>0)return;
   wishCooldown=.7;
   const p=wishPos(),wish=WISHES[Math.floor(Math.random()*WISHES.length)];
   energy=100;bloom=1;flash=.32;sweep=1;shake=Math.min(10,shake+5);
-  meteorShowerT=8;meteorSpawnAcc=.3;skyGlowT=8;
-  for(let i=0;i<22;i++){spawnMeteor(true);meteors[meteors.length-1].life=rand(0,.75)}
+  meteorShowerT=8.5;meteorSpawnAcc=0;skyGlowT=8.5;
+  initStarRain();
+  const lead=spawnMeteor(true,p.x,p.y);
+  if(lead){lead.w=2.6;lead.max=3.6;lead.cool=false}
+  const first=spawnMeteor(true);if(first)first.life=-1.1;
   addPart(p.x,p.y,'#FFD166',100,380,1.4,3.8);
   addRing(p.x,p.y,'#FFD166',240);addRing(p.x,p.y,'#33F0FF',170);
   addFloat(p.x,p.y-38,'✦ 许愿成真','#FFD166');
@@ -505,6 +525,11 @@ function resize(){
   const hc=haloSprite.getContext('2d'),hg=hc.createRadialGradient(24,24,0,24,24,24);
   hg.addColorStop(0,'rgba(255,255,255,.42)');hg.addColorStop(.4,'rgba(255,255,255,.12)');hg.addColorStop(1,'rgba(255,255,255,0)');
   hc.fillStyle=hg;hc.fillRect(0,0,48,48);
+  warmHalo=document.createElement('canvas');warmHalo.width=warmHalo.height=48;
+  const wc=warmHalo.getContext('2d'),wg=wc.createRadialGradient(24,24,0,24,24,24);
+  wg.addColorStop(0,'rgba(255,250,236,.5)');wg.addColorStop(.28,'rgba(255,232,188,.26)');
+  wg.addColorStop(.62,'rgba(255,214,158,.07)');wg.addColorStop(1,'rgba(255,214,158,0)');
+  wc.fillStyle=wg;wc.fillRect(0,0,48,48);
   meteors=[];
   grid=[];
   for(let r=0;r<6;r++)for(let c=0;c<24;c++)grid.push({x:(c+.5)/24*W,y:H*.72+Math.pow(r/5,1.35)*H*.26,lit:0,r,c,phase:rand(0,6.28)});
@@ -786,7 +811,9 @@ function update(dt){
   if(skyGlowT>0)skyGlowT=Math.max(0,skyGlowT-dt);
   if(meteorShowerT>0){
     meteorShowerT=Math.max(0,meteorShowerT-dt);meteorSpawnAcc+=dt;
-    if(meteorSpawnAcc>.085){meteorSpawnAcc=0;for(let i=0;i<3;i++)spawnMeteor(true)}
+    const prog=clamp(1-meteorShowerT/8.5,0,1);
+    const interval=.8-.3*Math.sin(prog*Math.PI);
+    while(meteorSpawnAcc>interval){meteorSpawnAcc-=interval;spawnMeteor(true)}
   }
   spreadToastCd=Math.max(0,spreadToastCd-dt);
   if(state==='playing'){
@@ -1054,22 +1081,76 @@ function drawSky(dt){
   }
   meteorCd-=dt;
   if(meteorCd<=0){meteorCd=rand(3.2,7.2);spawnMeteor()}
+  // 星屑雨：满屏缓慢飘落的柔光星尘，铺氛围而不抢戏
+  if(meteorShowerT>0&&warmHalo){
+    const rainEnv=clamp(meteorShowerT/1.5,0,1)*clamp((8.5-meteorShowerT)/.8,0,1);
+    for(const p of starRain){
+      p.x+=p.vx*dt;p.y+=p.vy*dt;
+      if(p.y>H+16){p.y=-16;p.x=rand(0,W)}
+      if(p.x<-16)p.x=W+16;
+      const tw=.55+.45*Math.sin(elapsed*p.s+p.p),a=rainEnv*p.a*tw;
+      if(a<.01)continue;
+      const R=p.r*(1.5+.35*tw),px=p.x+Math.sin(elapsed*.8+p.p)*7;
+      ctx.globalAlpha=clamp(a,0,1);
+      ctx.drawImage(p.cool?haloSprite:warmHalo,px-R,p.y-R,R*2,R*2);
+      ctx.globalAlpha=clamp(a*.5,0,1);
+      ctx.fillStyle=p.cool?'rgba(220,240,255,1)':'rgba(255,248,230,1)';
+      ctx.beginPath();ctx.arc(px,p.y,.75,0,6.283);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+  // 流星：统一右上→左下、柔和尾迹，只出现在地平线以上
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,H*.72);ctx.clip();
   for(let i=meteors.length-1;i>=0;i--){
     const m=meteors[i];m.life+=dt;
     if(m.life>=m.max){meteors.splice(i,1);continue}
-    const x=m.x+m.vx*m.life,y=m.y+m.vy*m.life,k=1-m.life/m.max,tl=m.shower?.34:.16;
-    const sx=x-m.vx*tl,sy=y-m.vy*tl,col=m.shower?m.col:cAlt;
-    const tr=ctx.createLinearGradient(sx,sy,x,y);
-    tr.addColorStop(0,rgba(col,0));tr.addColorStop(.62,rgba(col,(m.shower?.72:.45)*k));tr.addColorStop(1,rgba(white,.95*k));
-    ctx.strokeStyle=tr;ctx.lineWidth=m.shower?2.8:2;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(x,y);ctx.stroke();
-    if(m.shower){
-      const hr=ctx.createRadialGradient(x,y,0,x,y,13);
-      hr.addColorStop(0,rgba(white,.75*k));hr.addColorStop(.4,rgba(col,.38*k));hr.addColorStop(1,rgba(col,0));
-      ctx.fillStyle=hr;ctx.beginPath();ctx.arc(x,y,13,0,6.283);ctx.fill();
+    if(m.life<=0)continue;
+    const k=clamp(m.life/m.max,0,1);
+    const env=Math.min(1,k/.24)*Math.min(1,(1-k)/.42);
+    if(env<=0)continue;
+    const x=m.x+m.vx*m.life+.5*m.ax*m.life*m.life,
+          y=m.y+m.vy*m.life+.5*m.ay*m.life*m.life;
+    if(y>H*.73){meteors.splice(i,1);continue}
+    const horizonFade=clamp((H*.72-y)/(H*.16),0,1);
+    const a0=env*horizonFade*(.86+.14*Math.sin(elapsed*4+m.tw)),life=m.life;
+    const col=m.cool?[214,238,255]:[255,234,198];
+    const N=13,sp=[];
+    for(let j=0;j<=N;j++){
+      const tj=Math.max(0,life-.95*j/N);
+      sp.push([m.x+m.vx*tj+.5*m.ax*tj*tj,m.y+m.vy*tj+.5*m.ay*tj*tj]);
     }
-    ctx.fillStyle=rgba(white,k);ctx.beginPath();ctx.arc(x,y,m.shower?2.7:2.2,0,6.283);ctx.fill();
+    const grad=ctx.createLinearGradient(sp[0][0],sp[0][1],sp[N][0],sp[N][1]);
+    grad.addColorStop(0,rgba([255,250,238],.34));
+    grad.addColorStop(.16,rgba(col,.28));
+    grad.addColorStop(.55,rgba(col,.1));
+    grad.addColorStop(1,rgba(col,0));
+    for(const [sc,al] of [[4,.13],[1.4,.48]]){
+      const L=[],R=[];
+      for(let j=0;j<=N;j++){
+        const j0=Math.max(0,j-1),j1=Math.min(N,j+1);
+        const dx=sp[j1][0]-sp[j0][0],dy=sp[j1][1]-sp[j0][1];
+        const l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;
+        const f=1-j/N,hw=m.w*(.75*Math.pow(f,.7)+.22)*sc;
+        L.push([sp[j][0]+nx*hw,sp[j][1]+ny*hw]);
+        R.push([sp[j][0]-nx*hw,sp[j][1]-ny*hw]);
+      }
+      ctx.beginPath();ctx.moveTo(L[0][0],L[0][1]);
+      for(let j=1;j<=N;j++)ctx.lineTo(L[j][0],L[j][1]);
+      for(let j=N;j>=0;j--)ctx.lineTo(R[j][0],R[j][1]);
+      ctx.closePath();
+      ctx.globalAlpha=clamp(a0*al,0,1);
+      ctx.fillStyle=grad;ctx.fill();
+    }
+    if(warmHalo){
+      const rh=m.w*12;
+      ctx.globalAlpha=clamp(a0*.75,0,1);
+      ctx.drawImage(m.cool?haloSprite:warmHalo,x-rh,y-rh,rh*2,rh*2);
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle=rgba([255,250,238],Math.min(1,a0*.65));
+    ctx.beginPath();ctx.arc(x,y,m.w*.4,0,6.283);ctx.fill();
   }
+  ctx.restore();
   ctx.restore();
   const hy=H*.72;
   ctx.save();ctx.globalCompositeOperation='lighter';
